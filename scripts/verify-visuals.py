@@ -184,7 +184,7 @@ if "motion" in dir() and motion_path.exists():
 # Reduce Motion: ζ=1 at 120 ms is less deformed than ζ=0.55 (both
 # self-captured, same rect source, so no alignment needed).
 rm_path = ROOT / "stage-dark-reduce-motion.png"
-if rm_path.exists():
+if rm_path.exists() and "area" in dir():
     rm_img = Image.open(rm_path)
     check(rm_img.size == (640, 428), f"reduce-motion capture is 640x428, got {rm_img.size}")
     rm_area = diff_area(rm_img, imgs[("dark", "idle")], (CX - 80, CY - 80, CX + 80, CY + 80))

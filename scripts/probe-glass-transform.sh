@@ -40,6 +40,8 @@ ba = bbox(affine, idle)
 assert ba == bn, f"affine deform bbox {ba} != mask-clip {bn} — re-examine deformation model"
 diffs = [sum(abs(x - y) for x, y in zip(affine.convert("RGB").getpixel((x, y)), normal.convert("RGB").getpixel((x, y))))
          for y in range(68, 388, 2) for x in range(160, 480, 2)]
-assert sum(diffs) / len(diffs) < 3, f"affine vs mask mean diff {sum(diffs)/len(diffs):.2f} >= 3"
+mean_diff = sum(diffs) / len(diffs)
+print(f"affine vs mask tight-crop step-2 mean diff: {mean_diff:.2f}")
+assert mean_diff < 3, f"affine vs mask mean diff {mean_diff:.2f} >= 3"
 print(f"PROBE OK: frame resize shards ({bp}); affine warp reproduces mask pill {ba} (refraction field fixed)")
 PY

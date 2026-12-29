@@ -209,7 +209,9 @@ final class RimView: NSView {
         let end = halfAngle.map { $0 } ?? 2 * .pi
         for i in 0...steps {
             let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
-            let local = CGPoint(x: radius * CGFloat(along) * cos(t), y: radius * CGFloat(across) * sin(t))
+            // Same teardrop taper as the glass mask (leading end narrows).
+            let local = CGPoint(x: radius * CGFloat(along) * cos(t),
+                                y: radius * CGFloat(across) * sin(t) * (1 - 0.18 * max(0, cos(t))))
             let rotated = CGPoint(
                 x: center.x + local.x * cos(phi) - local.y * sin(phi),
                 y: center.y + local.x * sin(phi) + local.y * cos(phi))
@@ -231,7 +233,7 @@ final class RimView: NSView {
         // ones — a white rim on a white backdrop is invisible (measured:
         // no up/down asymmetry in light captures).
         let rimBase = isDarkAppearance ? NSColor.white : NSColor(calibratedWhite: 0.12, alpha: 1)
-        rimBase.withAlphaComponent(0.65 + 0.25 * k + 0.2 * glow).setStroke()
+        rimBase.withAlphaComponent(min(0.65 + 0.25 * k + 0.2 * glow, 1)).setStroke()
         let (along, across) = IndicatorGeometry.stretch(for: position)
         let phi = atan2(uy, ux)
         let rim = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across)
@@ -318,7 +320,9 @@ enum LiquidBlob {
         let end = halfAngle.map { $0 } ?? 2 * .pi
         for i in 0...steps {
             let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
-            let local = CGPoint(x: radius * CGFloat(along) * cos(t), y: radius * CGFloat(across) * sin(t))
+            // Same teardrop taper as the glass mask (leading end narrows).
+            let local = CGPoint(x: radius * CGFloat(along) * cos(t),
+                                y: radius * CGFloat(across) * sin(t) * (1 - 0.18 * max(0, cos(t))))
             let rotated = CGPoint(
                 x: center.x + local.x * cos(phi) - local.y * sin(phi),
                 y: center.y + local.x * sin(phi) + local.y * cos(phi))

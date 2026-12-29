@@ -4,8 +4,11 @@
 # disc luminance. Restores the user's value afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OLD="$(defaults read -g NSGlassTintAmount 2>/dev/null || echo 0)"
-trap 'defaults write -g NSGlassTintAmount -int "$OLD"' EXIT
+if OLD="$(defaults read -g NSGlassTintAmount 2>/dev/null)"; then
+    trap 'defaults write -g NSGlassTintAmount -int "$OLD"' EXIT
+else
+    trap 'defaults delete -g NSGlassTintAmount 2>/dev/null || true' EXIT
+fi
 # Dark stage: over a white backdrop regular glass is intrinsically faint
 # at both settings; over dark, NSGlassTintAmount darkens the glass.
 # Two shots per level, averaged: single-shot Δ was 10.8 vs threshold 8.
@@ -15,7 +18,6 @@ scripts/capture-one.sh dark idle .agent/screenshots/tint-0b.png
 defaults write -g NSGlassTintAmount -int 100
 scripts/capture-one.sh dark idle .agent/screenshots/tint-100.png
 scripts/capture-one.sh dark idle .agent/screenshots/tint-100b.png
-defaults write -g NSGlassTintAmount -int "$OLD"
 python3 - <<'PY'
 from PIL import Image
 def lum(path):
