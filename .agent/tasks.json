@@ -1,0 +1,6 @@
+[
+  {"id": "1", "title": "LiquidSpring physics + stretch geometry (pure, tested)", "passes": false, "priority": 1},
+  {"id": "2", "title": "Reusable real-glass indicator + mockup stage harness (light/dark x 5 states)", "passes": false, "priority": 2},
+  {"id": "3", "title": "Durable visual verification: capture-states.sh + verify-visuals.py + tint check", "passes": false, "priority": 3},
+  {"id": "4", "title": "HIG/settings pass + build-app install + probe/diagnose", "passes": false, "priority": 4}
+]

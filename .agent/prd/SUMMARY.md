@@ -1,0 +1,3 @@
+# PRD — VectorScroll Liquid Glass indicator
+
+Middle-button vector (rubber-band) scroll for macOS (prior thread baseline, 21 tests). This round: the anchor indicator must be *real* Apple Liquid Glass matching the mockup — disc at idle, anisotropic stretch toward the pointer (up to ~2.4:1 pill at fast scroll), rim brightening on the leading edge, light + dark adaptive, follows user Liquid Glass settings, spring physics, HIG-strict (floating functional layer only, regular variant, system controls in Settings). Verification is empirical and durable: stage harness renders the mockup backdrop (skeleton lines + spectrum bar) in 10 states; `scripts/verify-visuals.py` asserts geometry/lightness from pixels; tint-follows-slider is measured, not asserted.

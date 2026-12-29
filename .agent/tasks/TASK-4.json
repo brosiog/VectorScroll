@@ -1,0 +1,1 @@
+{"id": "4", "spec": "Settings: add stage-preview button, keep grouped Form, no hand-glass in content layer, accessibility labels on sliders. build-app.sh install to /Applications/VectorScroll.app, codesign verify, --diagnose + --probe-scroll run, README updated with stage/verify docs."}
