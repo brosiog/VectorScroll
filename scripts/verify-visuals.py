@@ -167,16 +167,19 @@ if motion_path.exists():
 else:
     check(False, "stage-dark-fast-motion.png exists (capture-states.sh diagonal self-capture)")
 
-# Rim speed tie: at 120 ms the spring is still fast, so the leading arc
-# is wider (lineWidth grows with glow) than in the settled capture.
-def rim_bright(im, thresh=200):
+# Mid-flight leading arc: peak brightness along the leading ray (33.7 deg,
+# diagonal target) must exceed the trailing ray — the arc is direction-
+# bound even mid-flight. (Glow-vs-speed magnitude is unit-tested: the
+# settled arc already saturates at 255, so a pixel delta is fragile.)
+def ray_peak(im, ang_deg):
     import math as _m
-    px = im.convert("RGB").crop((CX - 24, CY - 24, CX + 24, CY + 24))
-    return sum(1 for y in range(px.height) for x in range(px.width)
-               if 18 <= _m.hypot(x - 24, y - 24) <= 24 and sum(px.getpixel((x, y))) / 3 > thresh)
+    px = im.convert("RGB")
+    return max(sum(px.getpixel((int(CX + r * _m.cos(_m.radians(ang_deg))),
+                                int(CY + r * _m.sin(_m.radians(ang_deg)))))) / 3
+               for r in range(24, 41))
 if "motion" in dir() and motion_path.exists():
-    check(rim_bright(motion) > rim_bright(imgs[("dark", "diagonal")]),
-          f"mid-flight rim bright pixels {rim_bright(motion)} > settled diagonal {rim_bright(imgs[('dark', 'diagonal')])} (speed-linked glow)")
+    check(ray_peak(motion, 33.7) > ray_peak(motion, 33.7 + 180),
+          f"mid-flight leading ray peak {ray_peak(motion, 33.7):.1f} > trailing {ray_peak(motion, 33.7 + 180):.1f}")
 
 # Reduce Motion: ζ=1 at 120 ms is less deformed than ζ=0.55 (both
 # self-captured, same rect source, so no alignment needed).

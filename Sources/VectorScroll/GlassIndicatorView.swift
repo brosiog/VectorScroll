@@ -12,7 +12,8 @@ import AppKit
 /// Deformation is by mask ellipse: `NSGlassEffectView` composites its
 /// surface from its view bounds; an affine transform on the glass's own
 /// layer warps the already-rendered surface (and the mask) at composite
-/// time — pixel-identical to the mask clip (mean diff 1.7) — it does not
+/// time — bbox-identical to the mask clip (tight-crop step-2 mean diff
+/// 1.72, asserted by scripts/probe-glass-transform.sh) — it does not
 /// deform the refraction field. Ancestor transforms are ignored.
 /// Probes: scripts/probe-glass-transform.sh (frame resize → shard,
 /// centred affine deform → same pill as mask clip).
@@ -130,13 +131,20 @@ final class GlassIndicatorView: NSView {
             let theta = atan2(uy, ux)
             // Long axis initially along +x (layer space), then rotated by
             // theta around the field centre (fieldSize/2, fieldSize/2).
-            let rect = CGRect(x: (fieldSize - diameter * along) / 2,
-                              y: (fieldSize - diameter * across) / 2,
-                              width: diameter * along, height: diameter * across)
-            var rotation = CGAffineTransform(translationX: fieldSize / 2, y: fieldSize / 2)
-                .rotated(by: theta)
-                .translatedBy(x: -fieldSize / 2, y: -fieldSize / 2)
-            mask.path = CGPath(ellipseIn: rect, transform: &rotation)
+            // Teardrop taper: across radius shrinks toward the leading
+            // (+x local) end, matching the mockup's tapered blob.
+            let maskPath = CGMutablePath()
+            let steps = 48
+            for i in 0...steps {
+                let t = 2 * .pi * CGFloat(i) / CGFloat(steps)
+                let localX = diameter * CGFloat(along) / 2 * cos(t)
+                let localY = diameter * CGFloat(across) / 2 * sin(t) * (1 - 0.18 * max(0, cos(t)))
+                let point = CGPoint(x: fieldSize / 2 + localX * cos(theta) - localY * sin(theta),
+                                    y: fieldSize / 2 + localX * sin(theta) + localY * cos(theta))
+                if i == 0 { maskPath.move(to: point) } else { maskPath.addLine(to: point) }
+            }
+            maskPath.closeSubpath()
+            mask.path = maskPath
             glass.layer?.setNeedsDisplay()
             // Probe (VS_PROBE_FRAME=1): resize the glass's own frame to the
             // ellipse bbox (axis-aligned). If the glass surface follows

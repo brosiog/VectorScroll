@@ -33,9 +33,13 @@ print(f"frame-probe bbox vs idle: {bp}; mask-clip up bbox: {bn}")
 # frame resize is not a deformation API.
 assert bp[1] < 55, f"frame resize unexpectedly produced a pill ({bp}) — revisit mask approach"
 # Affine probe: bbox must equal the mask-clip capture (post-composite
-# warp of the same surface, not a deformed refraction field).
+# warp of the same surface, not a deformed refraction field), and the
+# tight-crop step-2 mean diff must stay < 3 (the header's claim).
 affine = Image.open(".agent/screenshots/probe-affine-up.png")
 ba = bbox(affine, idle)
 assert ba == bn, f"affine deform bbox {ba} != mask-clip {bn} — re-examine deformation model"
+diffs = [sum(abs(x - y) for x, y in zip(affine.convert("RGB").getpixel((x, y)), normal.convert("RGB").getpixel((x, y))))
+         for y in range(68, 388, 2) for x in range(160, 480, 2)]
+assert sum(diffs) / len(diffs) < 3, f"affine vs mask mean diff {sum(diffs)/len(diffs):.2f} >= 3"
 print(f"PROBE OK: frame resize shards ({bp}); affine warp reproduces mask pill {ba} (refraction field fixed)")
 PY
