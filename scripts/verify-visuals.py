@@ -199,6 +199,22 @@ if rm_path.exists() and "area" in dir():
 else:
     check(False, "stage-dark-reduce-motion.png exists (capture-states.sh VS_REDUCE_MOTION=1)")
 
+# Screen-up taper: in every stretched state the upper half of the
+# diff mask must be wider than the lower half (mockup dome), regardless
+# of pull direction.
+def half_width(im, idle, top=True):
+    pa, pb = im.convert("RGB").crop((160, 68, 480, 388)), idle.convert("RGB").crop((160, 68, 480, 388))
+    rows = range(0, 80) if top else range(240, 320)
+    widths = []
+    for y in rows:
+        xs = [x for x in range(320) if sum(abs(a - b) for a, b in zip(pa.getpixel((x, y)), pb.getpixel((x, y)))) > 25]
+        if len(xs) > 4: widths.append(max(xs) - min(xs))
+    return max(widths) if widths else 0
+for state in ("up", "down", "diagonal", "fast"):
+    check(half_width(imgs[("dark", state)], imgs[("dark", "idle")], top=True)
+          > half_width(imgs[("dark", state)], imgs[("dark", "idle")], top=False),
+          f"dark {state} upper half wider than lower (screen-up taper)")
+
 # Leading-edge arc position: for an up pull the top rim must be brighter
 # than the bottom; for down, the reverse. Catches the arc-centred-at-2phi
 # double-rotation bug (up/down came out pixel-identical).

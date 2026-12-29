@@ -171,18 +171,22 @@ final class GlassIndicatorView: NSView {
             let theta = atan2(uy, ux)
             // Long axis initially along +x (layer space), then rotated by
             // theta around the field centre (fieldSize/2, fieldSize/2).
-            // Teardrop taper: across radius shrinks toward the leading
-            // (+x local) end, scaled by k (idle stays a disc).
+            // Teardrop taper: upper end wider, lower narrower, scaled
+            // by k (idle stays a disc).
             let k = min(hypot(position.x, position.y) / IndicatorGeometry.saturationPoints, 1)
             let maskPath = CGMutablePath()
             let steps = 48
             for i in 0...steps {
                 let t = 2 * .pi * CGFloat(i) / CGFloat(steps)
                 let localX = diameter * CGFloat(along) / 2 * cos(t)
-                // Taper scales with k so idle is a true disc, not an egg.
-                let localY = diameter * CGFloat(across) / 2 * sin(t) * (1 + 0.32 * CGFloat(k) * cos(t))
-                let point = CGPoint(x: fieldSize / 2 + localX * cos(theta) - localY * sin(theta),
-                                    y: fieldSize / 2 + localX * sin(theta) + localY * cos(theta))
+                let localY = diameter * CGFloat(across) / 2 * sin(t)
+                let rx = localX * cos(theta) - localY * sin(theta)
+                let ry = localX * sin(theta) + localY * cos(theta)
+                // Screen-up taper: upper end wider, lower narrower,
+                // regardless of pull direction (mockup dome). Scales
+                // with k so idle stays a true disc.
+                let taper = 1 + 0.32 * CGFloat(k) * max(-1, min(1, ry / (diameter * CGFloat(across) / 2)))
+                let point = CGPoint(x: fieldSize / 2 + rx, y: fieldSize / 2 + ry * taper)
                 if i == 0 { maskPath.move(to: point) } else { maskPath.addLine(to: point) }
             }
             maskPath.closeSubpath()
@@ -261,12 +265,13 @@ final class RimView: NSView {
         let end = halfAngle.map { $0 } ?? 2 * .pi
         for i in 0...steps {
             let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
-            // Same teardrop taper as the glass mask (leading end narrows).
+            // Screen-up taper, as in the glass mask (upper end wider).
             let local = CGPoint(x: radius * CGFloat(along) * cos(t),
-                                y: radius * CGFloat(across) * sin(t) * (1 + 0.32 * CGFloat(k) * cos(t)))
-            let rotated = CGPoint(
-                x: center.x + local.x * cos(phi) - local.y * sin(phi),
-                y: center.y + local.x * sin(phi) + local.y * cos(phi))
+                                y: radius * CGFloat(across) * sin(t))
+            let rx = local.x * cos(phi) - local.y * sin(phi)
+            let ry = local.x * sin(phi) + local.y * cos(phi)
+            let taper = 1 + 0.32 * CGFloat(k) * max(-1, min(1, ry / (radius * CGFloat(across))))
+            let rotated = CGPoint(x: center.x + rx, y: center.y + ry * taper)
             if i == 0 { path.move(to: rotated) } else { path.line(to: rotated) }
         }
         if halfAngle == nil { path.close() }
@@ -383,12 +388,13 @@ enum LiquidBlob {
         let end = halfAngle.map { $0 } ?? 2 * .pi
         for i in 0...steps {
             let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
-            // Same teardrop taper as the glass mask (leading end narrows).
+            // Screen-up taper, as in the glass mask (upper end wider).
             let local = CGPoint(x: radius * CGFloat(along) * cos(t),
-                                y: radius * CGFloat(across) * sin(t) * (1 + 0.32 * CGFloat(k) * cos(t)))
-            let rotated = CGPoint(
-                x: center.x + local.x * cos(phi) - local.y * sin(phi),
-                y: center.y + local.x * sin(phi) + local.y * cos(phi))
+                                y: radius * CGFloat(across) * sin(t))
+            let rx = local.x * cos(phi) - local.y * sin(phi)
+            let ry = local.x * sin(phi) + local.y * cos(phi)
+            let taper = 1 + 0.32 * CGFloat(k) * max(-1, min(1, ry / (radius * CGFloat(across))))
+            let rotated = CGPoint(x: center.x + rx, y: center.y + ry * taper)
             if i == 0 { path.move(to: rotated) } else { path.line(to: rotated) }
         }
         if halfAngle == nil { path.close() }
