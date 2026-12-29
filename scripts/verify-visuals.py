@@ -25,7 +25,7 @@ def check(cond, msg):
 # so a standalone run cannot pass on captures from an older build.
 for src in sorted(p.name for p in (ROOT.parent.parent / "Sources" / "VectorScroll").glob("*.swift")):
     src_mtime = (ROOT.parent.parent / "Sources" / "VectorScroll" / src).stat().st_mtime
-    stale = [p.name for p in ROOT.glob("stage-*.png") if p.stat().st_mtime < src_mtime]
+    stale = [p.name for p in ROOT.glob("*.png") if p.stat().st_mtime < src_mtime]
     check(not stale, f"all stage PNGs newer than {src} (stale: {stale})")
 
 def mean_lum(im, box):
@@ -103,7 +103,8 @@ for app in ("light", "dark"):
     check((w, h) == (0, 0), f"{app} idle-vs-idle diff is empty (control)")
 
 # Orientation: PCA major axis of the dark diff mask (image y-down coords).
-# Up-right pull (diagonal/fast) must be -45 deg (NE-SW, "/"), up/down 90 deg.
+# Up-right pull (fast) must be -45 deg (NE-SW, "/"); diagonal (24,-16)
+# is +33.7 deg (NW-SE); up/down 90 deg.
 # This catches the mirrored-pill sign bug that symmetric bbox checks miss.
 import math
 def pca_angle(a, b, thresh=25):
@@ -118,7 +119,8 @@ def pca_angle(a, b, thresh=25):
     sxy = sum((x - mx) * (y - my) for x, y in pts)
     return 0.5 * math.degrees(math.atan2(2 * sxy, sxx - syy))
 
-expected_angle = {"up": 90, "down": 90, "diagonal": 45, "fast": -45}
+# Diagonal target is (24,-16): atan2(16,24) = 33.7 deg in image coords.
+expected_angle = {"up": 90, "down": 90, "diagonal": 33.7, "fast": -45}
 for state, want in expected_angle.items():
     got = pca_angle(imgs[("dark", state)], imgs[("dark", "idle")])
     # Axes are undirected: -90 deg is the same axis as 90 deg.
@@ -164,6 +166,17 @@ if motion_path.exists():
           f"dark diagonal-motion (120ms self-capture, align dx={dx_best} dy={dy_best}) mid-flight: area {area} < settled {settled_area}, bbox {w}x{h}px")
 else:
     check(False, "stage-dark-fast-motion.png exists (capture-states.sh diagonal self-capture)")
+
+# Rim speed tie: at 120 ms the spring is still fast, so the leading arc
+# is wider (lineWidth grows with glow) than in the settled capture.
+def rim_bright(im, thresh=200):
+    import math as _m
+    px = im.convert("RGB").crop((CX - 24, CY - 24, CX + 24, CY + 24))
+    return sum(1 for y in range(px.height) for x in range(px.width)
+               if 18 <= _m.hypot(x - 24, y - 24) <= 24 and sum(px.getpixel((x, y))) / 3 > thresh)
+if "motion" in dir() and motion_path.exists():
+    check(rim_bright(motion) > rim_bright(imgs[("dark", "diagonal")]),
+          f"mid-flight rim bright pixels {rim_bright(motion)} > settled diagonal {rim_bright(imgs[('dark', 'diagonal')])} (speed-linked glow)")
 
 # Reduce Motion: ζ=1 at 120 ms is less deformed than ζ=0.55 (both
 # self-captured, same rect source, so no alignment needed).

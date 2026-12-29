@@ -9,10 +9,13 @@ import AppKit
 /// Transparency automatically, `effectIsInteractive` on macOS 27+ (inert
 /// in production: the floating window sets `ignoresMouseEvents = true`
 /// so the indicator never intercepts clicks — a deliberate tradeoff).
-/// Deformation is by mask ellipse only: `NSGlassEffectView` composites
-/// its surface from its view bounds and ignores layer affine transforms
-/// on itself and ancestors (verified empirically), so the pill is the
-/// real glass surface clipped by a rotated ellipse mask.
+/// Deformation is by mask ellipse: `NSGlassEffectView` composites its
+/// surface from its view bounds; an affine transform on the glass's own
+/// layer warps the already-rendered surface (and the mask) at composite
+/// time — pixel-identical to the mask clip (mean diff 1.7) — it does not
+/// deform the refraction field. Ancestor transforms are ignored.
+/// Probes: scripts/probe-glass-transform.sh (frame resize → shard,
+/// centred affine deform → same pill as mask clip).
 ///
 /// Pre-macOS 26: a hand-drawn dome fallback, driven by the same spring.
 @MainActor
@@ -141,6 +144,22 @@ final class GlassIndicatorView: NSView {
             if ProcessInfo.processInfo.environment["VS_PROBE_FRAME"] == "1" {
                 let w = diameter * max(along, across), h = diameter * min(along, across)
                 glass.frame = CGRect(x: fieldSize / 2 - w / 2, y: fieldSize / 2 - h / 2, width: w, height: h)
+            }
+            // Probe (VS_PROBE_AFFINE=1): rotate + scale the glass's own
+            // layer. If the glass honoured layer transforms, the pill
+            // would skew; empirically it does not.
+            if ProcessInfo.processInfo.environment["VS_PROBE_AFFINE"] == "1" {
+                glass.layer?.setAffineTransform(CGAffineTransform(rotationAngle: .pi / 4).scaledBy(x: 2, y: 0.5))
+            }
+            // Experiment (VS_AFFINE_DEFORM=1): deform via layer affine
+            // only (mask stays a disc) — does the glass surface itself
+            // stretch, or just the whole view rendering?
+            if ProcessInfo.processInfo.environment["VS_AFFINE_DEFORM"] == "1" {
+                mask.path = CGPath(ellipseIn: CGRect(x: (fieldSize - diameter) / 2, y: (fieldSize - diameter) / 2, width: diameter, height: diameter), transform: nil)
+                let c = fieldSize / 2
+                glass.layer?.setAffineTransform(CGAffineTransform(translationX: c, y: c)
+                    .rotated(by: theta).scaledBy(x: along, y: across)
+                    .translatedBy(x: -c, y: -c))
             }
         }
         rim?.render(position: position, speed: spring.speed)

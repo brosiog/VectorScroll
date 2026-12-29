@@ -9,6 +9,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release --product VectorScroll >/dev/null
 VS_PROBE_FRAME=1 scripts/capture-one.sh dark up ".agent/screenshots/probe-frame-up.png" 2.5
+# Affine probe: deform via glass-layer affine only (mask stays a disc).
+# It warps the already-rendered surface, so the pill bbox matches the
+# mask-clip capture — the refraction field itself is not deformed.
+VS_AFFINE_DEFORM=1 scripts/capture-one.sh dark up ".agent/screenshots/probe-affine-up.png" 2.5
 python3 - <<'PY'
 from PIL import Image
 def bbox(a, b):
@@ -28,5 +32,10 @@ print(f"frame-probe bbox vs idle: {bp}; mask-clip up bbox: {bn}")
 # (height 74 from along=1.65). The shard stays ~disc height (48) —
 # frame resize is not a deformation API.
 assert bp[1] < 55, f"frame resize unexpectedly produced a pill ({bp}) — revisit mask approach"
-print("PROBE OK: glass frame resize does not deform the glass surface (shard only)")
+# Affine probe: bbox must equal the mask-clip capture (post-composite
+# warp of the same surface, not a deformed refraction field).
+affine = Image.open(".agent/screenshots/probe-affine-up.png")
+ba = bbox(affine, idle)
+assert ba == bn, f"affine deform bbox {ba} != mask-clip {bn} — re-examine deformation model"
+print(f"PROBE OK: frame resize shards ({bp}); affine warp reproduces mask pill {ba} (refraction field fixed)")
 PY
