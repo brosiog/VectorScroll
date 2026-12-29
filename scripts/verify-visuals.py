@@ -162,8 +162,8 @@ if motion_path.exists():
     w, h = diff_bbox(motion, imgs[("dark", "idle")], tight, thresh=40)
     # Self-captured 120 ms after setTarget: after the window-show
     # animation, before spring saturation (~200 ms).
-    check(200 < area < settled_area and w > 15 and h > 15,
-          f"dark diagonal-motion (120ms self-capture, align dx={dx_best} dy={dy_best}) mid-flight: area {area} < settled {settled_area}, bbox {w}x{h}px")
+    check(200 < area < 0.96 * settled_area and w > 15 and h > 15,
+          f"dark diagonal-motion (120ms self-capture, align dx={dx_best} dy={dy_best}) mid-flight: area {area} < 0.96*settled {settled_area}, bbox {w}x{h}px")
 else:
     check(False, "stage-dark-fast-motion.png exists (capture-states.sh diagonal self-capture)")
 
@@ -188,8 +188,8 @@ if rm_path.exists() and "area" in dir():
     rm_img = Image.open(rm_path)
     check(rm_img.size == (640, 428), f"reduce-motion capture is 640x428, got {rm_img.size}")
     rm_area = diff_area(rm_img, imgs[("dark", "idle")], (CX - 80, CY - 80, CX + 80, CY + 80))
-    check(200 < rm_area < area,
-          f"Reduce Motion at 120ms less deformed than normal: area {rm_area} < {area}")
+    check(200 < rm_area < 0.9 * area,
+          f"Reduce Motion at 120ms less deformed than normal: area {rm_area} < 0.9*motion {area}")
 else:
     check(False, "stage-dark-reduce-motion.png exists (capture-states.sh VS_REDUCE_MOTION=1)")
 
