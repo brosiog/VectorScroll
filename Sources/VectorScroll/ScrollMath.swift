@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// One point in Cocoa coordinates (origin bottom-left, y up), as reported by
@@ -42,6 +43,17 @@ public struct VectorScrollSettings: Equatable, Codable, Sendable {
         horizontalSensitivity = min(4, max(0.25, horizontalSensitivity))
         deadZonePoints = min(30, max(0, deadZonePoints))
         toggleDelayMs = min(1000, max(0, toggleDelayMs))
+    }
+}
+
+/// Cocoa (y-up) point → CG (top-left origin) point. Both coordinate
+/// systems share the primary display's origin; only the y axis flips,
+/// by the primary display's height. `NSScreen.screens.first` is the
+/// primary display by definition, so this is correct on any display.
+public enum ScreenCoordinateConverter {
+    public static func cg(fromCocoa point: ScrollPoint) -> CGPoint {
+        guard let primary = NSScreen.screens.first else { return CGPoint(x: point.x, y: point.y) }
+        return CGPoint(x: point.x, y: primary.frame.maxY - point.y)
     }
 }
 

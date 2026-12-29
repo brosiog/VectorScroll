@@ -95,5 +95,47 @@ for app in ("light", "dark"):
     w, h = diff_bbox(imgs[(app, "idle")], imgs[(app, "idle")], crop, thresh=thresh)
     check((w, h) == (0, 0), f"{app} idle-vs-idle diff is empty (control)")
 
+# Orientation: PCA major axis of the dark diff mask (image y-down coords).
+# Up-right pull (diagonal/fast) must be -45 deg (NE-SW, "/"), up/down 90 deg.
+# This catches the mirrored-pill sign bug that symmetric bbox checks miss.
+import math
+def pca_angle(a, b, thresh=25):
+    pts = []
+    for y in range(68, 388):
+        for x in range(160, 480):
+            if sum(abs(c1 - c2) for c1, c2 in zip(a.convert("RGB").getpixel((x, y)), b.convert("RGB").getpixel((x, y)))) > thresh:
+                pts.append((x, y))
+    if len(pts) < 50: return None
+    mx = sum(p[0] for p in pts) / len(pts); my = sum(p[1] for p in pts) / len(pts)
+    sxx = sum((x - mx) ** 2 for x, y in pts); syy = sum((y - my) ** 2 for x, y in pts)
+    sxy = sum((x - mx) * (y - my) for x, y in pts)
+    return 0.5 * math.degrees(math.atan2(2 * sxy, sxx - syy))
+
+expected_angle = {"up": 90, "down": 90, "diagonal": -45, "fast": -45}
+for state, want in expected_angle.items():
+    got = pca_angle(imgs[("dark", state)], imgs[("dark", "idle")])
+    check(got is not None and abs(((got - want + 180) % 360) - 180) < 12,
+          f"dark {state} major axis {got} deg (want {want} deg)")
+
+# Motion: mid-flight capture (0.35 s) must already be stretched and its
+# rim ring brighter than the settled fast capture (speed-linked glow).
+motion_path = ROOT / "stage-dark-fast-motion.png"
+if motion_path.exists():
+    motion = Image.open(motion_path)
+    w, h = diff_bbox(motion, imgs[("dark", "idle")], crop)
+    check(w > 40 and h > 40, f"dark fast-motion (0.35s) already stretched: bbox {w}x{h}px")
+    def ring_lum(im):
+        px = im.convert("RGB").crop((CX - 24, CY - 24, CX + 24, CY + 24))
+        vals = []
+        for y in range(px.height):
+            for x in range(px.width):
+                if 18 <= math.hypot(x - 24, y - 24) <= 24:
+                    vals.append(sum(px.getpixel((x, y))) / 3)
+        return sum(vals) / len(vals)
+    check(ring_lum(motion) > ring_lum(imgs[("dark", "fast")]),
+          f"mid-flight rim glow {ring_lum(motion):.1f} > settled {ring_lum(imgs[('dark', 'fast')]):.1f}")
+else:
+    check(False, "stage-dark-fast-motion.png exists (capture-one.sh dark fast <out> 0.35)")
+
 print("VISUAL VERIFY", "FAILED" if fails else "OK")
 sys.exit(1 if fails else 0)

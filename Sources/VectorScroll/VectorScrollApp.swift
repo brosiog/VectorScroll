@@ -118,9 +118,7 @@ enum HiddenModes {
         // (top-left origin). Hard-coding a screen point lands outside the
         // test window on any display whose origin differs.
         func windowCentreCG() -> CGPoint {
-            let frame = window.frame
-            guard let primary = NSScreen.screens.first else { return CGPoint(x: frame.midX, y: frame.midY) }
-            return CGPoint(x: frame.midX, y: primary.frame.maxY - frame.midY)
+            ScreenCoordinateConverter.cg(fromCocoa: ScrollPoint(x: Double(window.frame.midX), y: Double(window.frame.midY)))
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             ScrollInjector.postScroll(wheel1: 100, wheel2: 0, at: windowCentreCG())

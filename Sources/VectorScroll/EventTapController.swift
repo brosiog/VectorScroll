@@ -351,6 +351,8 @@ final class EventTapController {
         guard machine.state == .active, let anchor = machine.anchor else { return }
         cancelToggleLatch()
         cancelAfterReleaseArm()
+        tickTimer?.cancel()
+        tickTimer = nil
         calculator.reset()
         lastTick = ProcessInfo.processInfo.systemUptime
         if model.settings.showIndicator { indicator.show(atCocoaPoint: CGPoint(x: anchor.x, y: anchor.y)) }
@@ -392,8 +394,6 @@ final class EventTapController {
     }
 
     private func eventCGLocation(_ point: ScrollPoint) -> CGPoint {
-        // Convert a Cocoa point back to CG coordinates using the primary screen.
-        guard let primary = NSScreen.screens.first else { return CGPoint(x: point.x, y: point.y) }
-        return CGPoint(x: point.x, y: primary.frame.maxY - point.y)
+        ScreenCoordinateConverter.cg(fromCocoa: point)
     }
 }

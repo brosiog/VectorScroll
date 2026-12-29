@@ -34,7 +34,9 @@ final class GlassIndicatorView: NSView {
         wantsLayer = true
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
-            glass.cornerRadius = fieldSize / 2 // glass surface is a disc; the mask then clips it to the pill
+            // cornerRadius is capped (~0.4× width) by the system; the
+            // mask ellipse below is what shapes the disc/pill.
+            glass.cornerRadius = fieldSize / 2
             glass.style = .regular
             glass.tintColor = nil // follow System Settings > Liquid Glass
             if #available(macOS 27.0, *) { glass.effectIsInteractive = true }
@@ -91,6 +93,7 @@ final class GlassIndicatorView: NSView {
     }
 
     private func tick() {
+        spring.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = lastTick.map { now - $0 } ?? 1.0 / 60
         lastTick = now
@@ -114,7 +117,10 @@ final class GlassIndicatorView: NSView {
         // refraction inside the clipped ellipse.
         if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView, let mask = glassMask {
             let (ux, uy) = IndicatorGeometry.direction(position)
-            let theta = atan2(-uy, ux) // layer coordinates are y-down
+            // Sign verified empirically: CGPath transform in layer space
+            // rotates opposite to the y-down intuition; atan2(uy, ux)
+            // (Cocoa y-up) yields the `/` pill for up-right pull.
+            let theta = atan2(uy, ux)
             // Long axis initially along +x (layer space), then rotated by theta.
             let rect = CGRect(x: (fieldSize - diameter * along) / 2,
                               y: (fieldSize - diameter * across) / 2,
@@ -152,6 +158,25 @@ final class RimView: NSView {
 
     override var intrinsicContentSize: NSSize { .zero }
 
+    /// Elliptical rim matching the glass mask's along/across stretch,
+    /// rotated by the pull direction (Cocoa y-up, as NSView draws).
+    private func ellipsePath(center: CGPoint, radius: CGFloat, phi: CGFloat, along: Double, across: Double, halfAngle: CGFloat? = nil) -> NSBezierPath {
+        let path = NSBezierPath()
+        let steps = 48
+        let start = halfAngle.map { phi - $0 } ?? 0
+        let end = halfAngle.map { phi + $0 } ?? 2 * .pi
+        for i in 0...steps {
+            let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
+            let local = CGPoint(x: radius * CGFloat(along) * cos(t), y: radius * CGFloat(across) * sin(t))
+            let rotated = CGPoint(
+                x: center.x + local.x * cos(phi) - local.y * sin(phi),
+                y: center.y + local.x * sin(phi) + local.y * cos(phi))
+            if i == 0 { path.move(to: rotated) } else { path.line(to: rotated) }
+        }
+        if halfAngle == nil { path.close() }
+        return path
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         let radius = discRadius
@@ -160,12 +185,14 @@ final class RimView: NSView {
         let glow = IndicatorGeometry.rimGlow(speed: speed)
         // Bright rim in both appearances, per the mockup; the glass
         // material itself adapts luminance to the backdrop.
-        NSColor.white.withAlphaComponent(0.55 + 0.25 * k + 0.2 * glow).setStroke()
-        let rim = NSBezierPath(ovalIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+        NSColor.white.withAlphaComponent(0.65 + 0.25 * k + 0.2 * glow).setStroke()
+        let (along, across) = IndicatorGeometry.stretch(for: position)
+        let phi = atan2(uy, ux)
+        let rim = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across)
         rim.lineWidth = 1.25
         rim.stroke()
         if k > 0.02 || glow > 0.05 {
-            let arc = LiquidBlob.arcPath(center: center, radius: radius, phi: atan2(uy, ux), halfAngle: 0.9)
+            let arc = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, halfAngle: 0.9)
             NSColor.white.withAlphaComponent(min(0.55 + 0.45 * k + 0.3 * glow, 1)).setStroke()
             arc.lineWidth = 1.25 + 1.25 * k + 0.75 * glow
             arc.lineCapStyle = .round
@@ -193,10 +220,11 @@ final class FallbackIndicatorView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let s = discRadius * 2 + 2
+        let (ux, uy) = IndicatorGeometry.direction(position)
+        let (along, across) = IndicatorGeometry.stretch(for: position)
+        let phi = atan2(uy, ux)
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        let discPath = NSBezierPath(ovalIn: CGRect(
-            x: center.x - discRadius - 1, y: center.y - discRadius - 1, width: s, height: s))
+        let discPath = LiquidBlob.ellipsePath(center: center, radius: discRadius, phi: phi, along: along, across: across)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         discPath.addClip()
@@ -211,18 +239,16 @@ final class FallbackIndicatorView: NSView {
             NSColor.white.withAlphaComponent(0.55),
             NSColor.white.withAlphaComponent(0.0),
         ], atLocations: [0, 1], colorSpace: NSColorSpace.deviceRGB) {
-            dome.draw(fromCenter: CGPoint(x: center.x - s * 0.18, y: center.y + s * 0.18), radius: s * 0.05,
-                      toCenter: CGPoint(x: center.x - s * 0.18, y: center.y + s * 0.18), radius: s * 0.42)
+            dome.draw(fromCenter: CGPoint(x: center.x - discRadius * 0.36, y: center.y + discRadius * 0.36), radius: discRadius * 0.1,
+                      toCenter: CGPoint(x: center.x - discRadius * 0.36, y: center.y + discRadius * 0.36), radius: discRadius * 0.84)
         }
         NSColor.white.withAlphaComponent(0.85).setStroke()
         discPath.lineWidth = 1.25
         discPath.stroke()
-        // Reuse the rim arc on top of the dome.
-        let radius = discRadius
-        let (ux, uy) = IndicatorGeometry.direction(position)
+        // Rim arc on top of the dome, on the same ellipse.
         let k = min(hypot(position.x, position.y) / IndicatorGeometry.saturationPoints, 1)
         if k > 0.02 {
-            let arc = LiquidBlob.arcPath(center: center, radius: radius, phi: atan2(uy, ux), halfAngle: 0.9)
+            let arc = LiquidBlob.ellipsePath(center: center, radius: discRadius, phi: phi, along: along, across: across, halfAngle: 0.9)
             NSColor.white.withAlphaComponent(0.55 + 0.45 * k).setStroke()
             arc.lineWidth = 1.25 + 1.25 * k
             arc.lineCapStyle = .round
@@ -234,6 +260,25 @@ final class FallbackIndicatorView: NSView {
 /// Rim arc geometry (sampled polyline; NSBezierPath has no arc-segment
 /// append for this use).
 enum LiquidBlob {
+    /// Rotated-ellipse path (Cocoa y-up). `halfAngle == nil` draws the
+    /// full closed ellipse; otherwise an arc centred on `phi`.
+    static func ellipsePath(center: CGPoint, radius: CGFloat, phi: CGFloat, along: Double, across: Double, halfAngle: CGFloat? = nil) -> NSBezierPath {
+        let path = NSBezierPath()
+        let steps = 48
+        let start = halfAngle.map { phi - $0 } ?? 0
+        let end = halfAngle.map { phi + $0 } ?? 2 * .pi
+        for i in 0...steps {
+            let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
+            let local = CGPoint(x: radius * CGFloat(along) * cos(t), y: radius * CGFloat(across) * sin(t))
+            let rotated = CGPoint(
+                x: center.x + local.x * cos(phi) - local.y * sin(phi),
+                y: center.y + local.x * sin(phi) + local.y * cos(phi))
+            if i == 0 { path.move(to: rotated) } else { path.line(to: rotated) }
+        }
+        if halfAngle == nil { path.close() }
+        return path
+    }
+
     static func arcPath(center: CGPoint, radius: CGFloat, phi: CGFloat, halfAngle: CGFloat) -> NSBezierPath {
         let path = NSBezierPath()
         let steps = 12

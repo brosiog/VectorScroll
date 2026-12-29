@@ -80,6 +80,13 @@ public struct ScrollStateMachine: Sendable {
         switch input {
         case .keyDown:
             // Any key stops an active scroll; the key itself passes through.
+            if state == .pending {
+                // A key before engagement cancels the toggle latch: a
+                // still-held middle button must not latch hands-free
+                // scrolling after other input intervened.
+                stopScrolling()
+                return [.cancelToggleLatch, .passThrough]
+            }
             if state == .armed {
                 stopScrolling()
                 return [.cancelAfterReleaseArm, .passThrough]
@@ -97,6 +104,10 @@ public struct ScrollStateMachine: Sendable {
             return [.passThrough]
 
         case .buttonDown(let button):
+            if state == .pending {
+                stopScrolling()
+                return [.cancelToggleLatch, .passThrough]
+            }
             if state == .armed {
                 stopScrolling()
                 return [.cancelAfterReleaseArm, .passThrough]

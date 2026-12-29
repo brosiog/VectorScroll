@@ -138,4 +138,23 @@ import Testing
         #expect(m.handle(.buttonUp(1)) == [.swallow])
         #expect(m.handle(.buttonUp(1)) == [.passThrough]) // second up is a real event
     }
+
+    @Test func keyDuringPendingCancelsLatch() {
+        var m = ScrollStateMachine()
+        _ = m.handle(.middleDown(cocoa: anchor, cg: anchorCG))
+        let actions = m.handle(.keyDown)
+        #expect(actions.contains(.cancelToggleLatch))
+        #expect(actions.contains(.passThrough))
+        #expect(m.state == .idle)
+        #expect(m.latchTimerFired().isEmpty) // latch must not fire after cancel
+    }
+
+    @Test func buttonDownDuringPendingCancelsLatch() {
+        var m = ScrollStateMachine()
+        _ = m.handle(.middleDown(cocoa: anchor, cg: anchorCG))
+        let actions = m.handle(.buttonDown(1))
+        #expect(actions.contains(.cancelToggleLatch))
+        #expect(actions.contains(.passThrough))
+        #expect(m.state == .idle)
+    }
 }

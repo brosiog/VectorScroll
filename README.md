@@ -64,11 +64,15 @@ probe shows the origin move on both axes.
 The anchor indicator is a real `NSGlassEffectView` (macOS 26+): `.regular`
 style, `tintColor = nil` (follows System Settings > Liquid Glass /
 Reduce Transparency), `effectIsInteractive` on macOS 27+. A spring-damper
-(`LiquidSpring`) stretches the glass via its mask ellipse toward the
-pointer — disc at idle, ~2.4:1 pill at saturation — with rim brightening
-on the leading edge. Reduce Motion switches the spring to critical
-damping. Settings uses the system grouped Form (no hand-applied glass in
-the content layer, per HIG).
+(`LiquidSpring`) drives deformation via the glass's mask ellipse toward
+the pointer — disc at idle, ~2.4:1 pill at saturation — with rim
+brightening on the leading edge. Note: `NSGlassEffectView` composites its
+surface from its view bounds and ignores layer affine transforms on
+itself and ancestors (verified empirically), so the pill is produced by
+clipping the real glass surface with a rotated ellipse mask; the glass
+itself still refracts the backdrop inside the clip. Reduce Motion
+switches the spring to critical damping. Settings uses the system grouped
+Form (no hand-applied glass in the content layer, per HIG).
 
 Verify empirically (no eyeballing):
 

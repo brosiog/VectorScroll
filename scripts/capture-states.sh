@@ -9,4 +9,6 @@ for appearance in light dark; do
         scripts/capture-one.sh "$appearance" "$state" ".agent/screenshots/stage-$appearance-$state.png"
     done
 done
-echo "captured 10 stage PNGs"
+# Mid-flight shot (0.35 s) for the speed-linked rim-glow assertion.
+scripts/capture-one.sh dark fast ".agent/screenshots/stage-dark-fast-motion.png" 0.35
+echo "captured 10 stage PNGs + motion shot"
