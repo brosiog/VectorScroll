@@ -180,7 +180,7 @@ final class EventTapController {
         let types: [CGEventType] = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
-            place: CGEventTapPlacement(rawValue: 1)!, // tail (push) tap
+            place: .tailAppendEventTap, // append after downstream taps
             options: .listenOnly,
             eventsOfInterest: Self.mask(types),
             callback: Self.motionCallback,
@@ -223,6 +223,8 @@ final class EventTapController {
             button: event.getIntegerValueField(.mouseEventButtonNumber)
         )
         let controller = Unmanaged<EventTapController>.fromOpaque(refcon).takeUnretainedValue()
+        // Safe: both tap sources are main-run-loop sources, so this
+        // callback always runs on the main actor.
         let pass = MainActor.assumeIsolated { controller.handle(snapshot, role: role) }
         return pass ? Unmanaged.passUnretained(event) : nil
     }

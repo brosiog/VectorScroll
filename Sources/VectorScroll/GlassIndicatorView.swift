@@ -103,6 +103,8 @@ final class GlassIndicatorView: NSView {
         applySpringState()
     }
 
+    private var isDarkAppearance: Bool { effectiveAppearance.name == NSAppearance.Name.darkAqua }
+
     private func applySpringState() {
         let position = spring.position
         let (along, across) = IndicatorGeometry.stretch(for: position)
@@ -134,6 +136,7 @@ final class GlassIndicatorView: NSView {
 /// shading; this draws the quiet base rim plus a leading-edge arc that
 /// brightens with stretch and spring speed (adaptive rim illumination).
 final class RimView: NSView {
+    private var isDarkAppearance: Bool { effectiveAppearance.name == NSAppearance.Name.darkAqua }
     private let discRadius: CGFloat
     private var position: ScrollPoint = .init(x: 0, y: 0)
     private var speed: Double = 0
@@ -181,7 +184,11 @@ final class RimView: NSView {
         let glow = IndicatorGeometry.rimGlow(speed: speed)
         // Bright rim in both appearances, per the mockup; the glass
         // material itself adapts luminance to the backdrop.
-        NSColor.white.withAlphaComponent(0.65 + 0.25 * k + 0.2 * glow).setStroke()
+        // Rim colour adapts: white on dark backdrops, near-black on light
+        // ones — a white rim on a white backdrop is invisible (measured:
+        // no up/down asymmetry in light captures).
+        let rimBase = isDarkAppearance ? NSColor.white : NSColor(calibratedWhite: 0.12, alpha: 1)
+        rimBase.withAlphaComponent(0.65 + 0.25 * k + 0.2 * glow).setStroke()
         let (along, across) = IndicatorGeometry.stretch(for: position)
         let phi = atan2(uy, ux)
         let rim = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across)
@@ -189,7 +196,7 @@ final class RimView: NSView {
         rim.stroke()
         if k > 0.02 || glow > 0.05 {
             let arc = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, halfAngle: 0.9)
-            NSColor.white.withAlphaComponent(min(0.55 + 0.45 * k + 0.3 * glow, 1)).setStroke()
+            rimBase.withAlphaComponent(min(0.55 + 0.45 * k + 0.3 * glow, 1)).setStroke()
             arc.lineWidth = 1.25 + 1.25 * k + 0.75 * glow
             arc.lineCapStyle = .round
             arc.stroke()
@@ -199,6 +206,7 @@ final class RimView: NSView {
 
 /// Pre-macOS 26 fallback: hand-drawn dome plus the same rim behaviour.
 final class FallbackIndicatorView: NSView {
+    private var isDarkAppearance: Bool { effectiveAppearance.name == NSAppearance.Name.darkAqua }
     private let discRadius: CGFloat
     private var position: ScrollPoint = .init(x: 0, y: 0)
     private var speed: Double = 0
@@ -238,14 +246,15 @@ final class FallbackIndicatorView: NSView {
             dome.draw(fromCenter: CGPoint(x: center.x - discRadius * 0.36, y: center.y + discRadius * 0.36), radius: discRadius * 0.1,
                       toCenter: CGPoint(x: center.x - discRadius * 0.36, y: center.y + discRadius * 0.36), radius: discRadius * 0.84)
         }
-        NSColor.white.withAlphaComponent(0.85).setStroke()
+        let rimBase = isDarkAppearance ? NSColor.white : NSColor(calibratedWhite: 0.12, alpha: 1)
+        rimBase.withAlphaComponent(0.85).setStroke()
         discPath.lineWidth = 1.25
         discPath.stroke()
         // Rim arc on top of the dome, on the same ellipse.
         let k = min(hypot(position.x, position.y) / IndicatorGeometry.saturationPoints, 1)
         if k > 0.02 {
             let arc = LiquidBlob.ellipsePath(center: center, radius: discRadius, phi: phi, along: along, across: across, halfAngle: 0.9)
-            NSColor.white.withAlphaComponent(0.55 + 0.45 * k).setStroke()
+            rimBase.withAlphaComponent(0.55 + 0.45 * k).setStroke()
             arc.lineWidth = 1.25 + 1.25 * k
             arc.lineCapStyle = .round
             arc.stroke()

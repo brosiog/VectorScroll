@@ -21,6 +21,13 @@ def check(cond, msg):
     print(("PASS " if cond else "FAIL ") + msg)
     if not cond: fails.append(msg)
 
+# Stale-PNG guard: fail if any screenshot predates the code that renders it,
+# so a standalone run cannot pass on captures from an older build.
+for src in ("GlassIndicatorView.swift", "StageWindow.swift"):
+    src_mtime = (ROOT.parent.parent / "Sources" / "VectorScroll" / src).stat().st_mtime
+    stale = [p.name for p in ROOT.glob("stage-*.png") if p.stat().st_mtime < src_mtime]
+    check(not stale, f"all stage PNGs newer than {src} (stale: {stale})")
+
 def mean_lum(im, box):
     px = im.convert("RGB").crop(box)
     w, h = px.size
@@ -118,19 +125,24 @@ for state, want in expected_angle.items():
     check(got is not None and abs(((got - want + 90) % 180) - 90) < 12,
           f"dark {state} major axis {got} deg (want {want} deg)")
 
-# Motion smoke shot: a capture timed from the ready marker must show the
-# spring already deforming the glass (bbox > 40 vs idle). Proving the
-# spring is *mid-flight* (not settled) from outside the process is not
-# reliable — WindowServer lag exceeds the ~0.3 s settle time — so
-# overshoot/settle/glow timing is covered by LiquidSpringTests instead.
+# Motion: self-captured 80 ms after setTarget (see capture-states.sh).
 motion_path = ROOT / "stage-dark-fast-motion.png"
 if motion_path.exists():
     motion = Image.open(motion_path)
     check(motion.size == (640, 428), f"motion capture is 640x428, got {motion.size}")
-    w, h = diff_bbox(motion, imgs[("dark", "idle")], crop)
-    check(w > 40 and h > 40, f"dark fast-motion capture deformed: bbox {w}x{h}px vs idle")
+    # Tight central crop: self-capture vs find-window rects can differ by
+    # a few px at window edges; the indicator lives at the centre.
+    tight = (CX - 80, CY - 80, CX + 80, CY + 80)
+    # thresh 80: spectrum-bar AA jitter between capture paths is < 80;
+    # the pill edge against backdrop is not.
+    w, h = diff_bbox(motion, imgs[("dark", "idle")], tight, thresh=80)
+    sw, sh = diff_bbox(imgs[("dark", "fast")], imgs[("dark", "idle")], tight, thresh=80)
+    # Self-captured 80 ms after setTarget: must be genuinely mid-flight —
+    # moved from idle but strictly smaller than the settled fast bbox.
+    check(15 < w < sw and 15 < h < sh,
+          f"dark fast-motion (80ms self-capture) mid-flight: {w}x{h}px strictly between idle and settled {sw}x{sh}px")
 else:
-    check(False, "stage-dark-fast-motion.png exists (capture-one.sh dark fast <out> 0.03)")
+    check(False, "stage-dark-fast-motion.png exists (capture-states.sh self-capture)")
 
 # Leading-edge arc position: for an up pull the top rim must be brighter
 # than the bottom; for down, the reverse. Catches the arc-centred-at-2phi
@@ -150,6 +162,18 @@ check(rim_quadrant(imgs[("dark", "down")], top=False) > rim_quadrant(imgs[("dark
 for state in ("up", "down"):
     w, h = diff_bbox(imgs[("dark", state)], imgs[("dark", "idle")], crop)
     check(h > 1.4 * w, f"dark {state} is vertical pill: {w}x{h}px")
+
+# Light rim asymmetry: near-black rim on light backdrop (dark rim must
+# appear DARKER at the leading edge: lower luminance than the trailing rim).
+def light_rim(im, top=True):
+    px = im.convert("RGB").crop((CX - 8, CY - 38, CX + 8, CY - 33) if top else (CX - 8, CY + 33, CX + 8, CY + 38))
+    vals = [sum(px.getpixel((x, y))) / 3 for x in range(px.width) for y in range(px.height)]
+    return sum(vals) / len(vals)
+
+check(light_rim(imgs[("light", "up")], top=True) < light_rim(imgs[("light", "up")], top=False),
+      f"light up: top rim {light_rim(imgs[('light', 'up')], top=True):.1f} < bottom {light_rim(imgs[('light', 'up')], top=False):.1f}")
+check(light_rim(imgs[("light", "down")], top=False) < light_rim(imgs[("light", "down")], top=True),
+      f"light down: bottom rim {light_rim(imgs[('light', 'down')], top=False):.1f} < top {light_rim(imgs[('light', 'down')], top=True):.1f}")
 
 print("VISUAL VERIFY", "FAILED" if fails else "OK")
 sys.exit(1 if fails else 0)

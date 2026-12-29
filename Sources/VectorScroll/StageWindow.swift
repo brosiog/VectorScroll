@@ -95,7 +95,10 @@ final class StageBackdropView: NSView {
 
 @MainActor
 enum StageWindow {
-    static func show(appearance: String, state: StageState) {
+    /// `selfCapture` = (path, delayMs): screenshot the window rect exactly
+    /// `delayMs` after `setTarget` (true mid-flight timing — external
+    /// capture cannot beat WindowServer lag vs the ~0.3 s settle).
+    static func show(appearance: String, state: StageState, selfCapture: (path: String, delayMs: Int)? = nil) {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let dark = appearance == "dark"
@@ -119,6 +122,20 @@ enum StageWindow {
         // when CGWindowList happened to see the window.
         let marker = "/tmp/vectorscroll-stage-\(appearance)-\(state.rawValue).ready"
         try? "".write(toFile: marker, atomically: true, encoding: .utf8)
+        if let selfCapture {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(selfCapture.delayMs)) {
+                // CG (top-left origin) position of the window's top-left corner.
+                let topLeft = ScreenCoordinateConverter.cg(fromCocoa: ScrollPoint(x: Double(window.frame.minX), y: Double(window.frame.maxY)))
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                process.arguments = ["-x", "-R", "\(Int(topLeft.x)),\(Int(topLeft.y)),\(Int(window.frame.width)),\(Int(window.frame.height))", selfCapture.path]
+                try? process.run()
+                process.waitUntilExit()
+                exit(0)
+            }
+            app.run()
+            return
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { exit(0) }
         app.run()
     }

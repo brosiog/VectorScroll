@@ -3,12 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release --product VectorScroll >/dev/null
+BIN=".build/release/VectorScroll"
 mkdir -p .agent/screenshots
 for appearance in light dark; do
     for state in idle up down diagonal fast; do
         scripts/capture-one.sh "$appearance" "$state" ".agent/screenshots/stage-$appearance-$state.png"
     done
 done
-# Mid-flight shot (0.03 s after window appears) for the in-flight assertion.
-scripts/capture-one.sh dark fast ".agent/screenshots/stage-dark-fast-motion.png" 0.03
+# Mid-flight shot: the stage screenshots itself 80 ms after setTarget —
+# external capture cannot beat WindowServer lag vs the ~0.3 s settle.
+"$BIN" --show-stage dark fast --self-capture ".agent/screenshots/stage-dark-fast-motion.png" 80
+for _ in $(seq 1 50); do [ -f ".agent/screenshots/stage-dark-fast-motion.png" ] && break; sleep 0.1; done
 echo "captured 10 stage PNGs + motion shot"

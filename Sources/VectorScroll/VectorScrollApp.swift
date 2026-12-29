@@ -18,7 +18,12 @@ enum HiddenModes {
         if let idx = args.firstIndex(of: "--show-stage"), args.count > idx + 2,
            (args[idx + 1] == "light" || args[idx + 1] == "dark"),
            let state = StageState.parse(args[idx + 2]) {
-            StageWindow.show(appearance: args[idx + 1], state: state); return true
+            var selfCapture: (path: String, delayMs: Int)?
+            if let cidx = args.firstIndex(of: "--self-capture"), args.count > cidx + 2,
+               let delay = Int(args[cidx + 2]) {
+                selfCapture = (args[cidx + 1], delay)
+            }
+            StageWindow.show(appearance: args[idx + 1], state: state, selfCapture: selfCapture); return true
         }
         return false
     }
