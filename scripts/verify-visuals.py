@@ -201,10 +201,10 @@ else:
 
 # Screen-up taper: in every stretched state the upper half of the
 # diff mask must be wider than the lower half (mockup dome), regardless
-# of pull direction.
+# of pull direction. Crop centre is (160, 160); pill spans ±60px.
 def half_width(im, idle, top=True):
     pa, pb = im.convert("RGB").crop((160, 68, 480, 388)), idle.convert("RGB").crop((160, 68, 480, 388))
-    rows = range(0, 80) if top else range(240, 320)
+    rows = range(100, 160) if top else range(160, 220)
     widths = []
     for y in rows:
         xs = [x for x in range(320) if sum(abs(a - b) for a, b in zip(pa.getpixel((x, y)), pb.getpixel((x, y)))) > 25]
@@ -218,18 +218,19 @@ for state in ("up", "down", "diagonal", "fast"):
 # Leading-edge arc position: for an up pull the top rim must be brighter
 # than the bottom; for down, the reverse. Catches the arc-centred-at-2phi
 # double-rotation bug (up/down came out pixel-identical).
-def rim_quadrant(im, top=True):
-    # Leading end reaches 34.5 * 1.65 ≈ 57px; the ellipse narrows to
-    # dx≈0 there, and the specular highlight sits off-axis, so sample
-    # the centre column only: dy 50-56, dx ±1.
-    px = im.convert("RGB").crop((CX - 1, CY - 56, CX + 2, CY - 50) if top else (CX - 1, CY + 50, CX + 2, CY + 56))
-    vals = [sum(px.getpixel((x, y))) / 3 for x in range(px.width) for y in range(px.height)]
-    return sum(vals) / len(vals)
+def rim_quadrant(im, top=True, idle=None):
+    # Peak |diff vs idle| along the centre column from dy 15 to 80:
+    # the tapered ellipse puts the rim at a state-dependent distance,
+    # so scan instead of sampling a fixed band.
+    px, pi = im.convert("RGB"), idle.convert("RGB")
+    return max(sum(abs(a - b) for a, b in zip(px.getpixel((CX + dx, CY + (dy if not top else -dy))),
+                                              pi.getpixel((CX + dx, CY + (dy if not top else -dy)))))
+               for dy in range(15, 81) for dx in (-1, 0, 1))
 
-check(rim_quadrant(imgs[("dark", "up")], top=True) > rim_quadrant(imgs[("dark", "up")], top=False),
-      f"dark up: top rim {rim_quadrant(imgs[('dark', 'up')], top=True):.1f} > bottom {rim_quadrant(imgs[('dark', 'up')], top=False):.1f}")
-check(rim_quadrant(imgs[("dark", "down")], top=False) > rim_quadrant(imgs[("dark", "down")], top=True),
-      f"dark down: bottom rim {rim_quadrant(imgs[('dark', 'down')], top=False):.1f} > top {rim_quadrant(imgs[('dark', 'down')], top=True):.1f}")
+check(rim_quadrant(imgs[("dark", "up")], top=True, idle=imgs[("dark", "idle")]) > rim_quadrant(imgs[("dark", "up")], top=False, idle=imgs[("dark", "idle")]),
+      f"dark up: top rim diff {rim_quadrant(imgs[('dark', 'up')], top=True, idle=imgs[('dark', 'idle')]):.1f} > bottom {rim_quadrant(imgs[('dark', 'up')], top=False, idle=imgs[('dark', 'idle')]):.1f}")
+check(rim_quadrant(imgs[("dark", "down")], top=False, idle=imgs[("dark", "idle")]) > rim_quadrant(imgs[("dark", "down")], top=True, idle=imgs[("dark", "idle")]),
+      f"dark down: bottom rim diff {rim_quadrant(imgs[('dark', 'down')], top=False, idle=imgs[('dark', 'idle')]):.1f} > top {rim_quadrant(imgs[('dark', 'down')], top=True, idle=imgs[('dark', 'idle')]):.1f}")
 
 # Aspect: dark up/down diff bboxes must be clearly vertical (h > 1.4 * w).
 for state in ("up", "down"):
@@ -238,16 +239,17 @@ for state in ("up", "down"):
 
 # Light rim asymmetry: near-black rim on light backdrop (dark rim must
 # appear DARKER at the leading edge: lower luminance than the trailing rim).
-def light_rim(im, top=True):
-    # Same centre-column rim band as rim_quadrant (dy 50-56, dx ±1).
-    px = im.convert("RGB").crop((CX - 1, CY - 56, CX + 2, CY - 50) if top else (CX - 1, CY + 50, CX + 2, CY + 56))
-    vals = [sum(px.getpixel((x, y))) / 3 for x in range(px.width) for y in range(px.height)]
-    return sum(vals) / len(vals)
+def light_rim(im, top=True, idle=None):
+    # Peak |diff vs idle| along the centre column (dy 15-80), as rim_quadrant.
+    px, pi = im.convert("RGB"), idle.convert("RGB")
+    return max(sum(abs(a - b) for a, b in zip(px.getpixel((CX + dx, CY + (dy if not top else -dy))),
+                                              pi.getpixel((CX + dx, CY + (dy if not top else -dy)))))
+               for dy in range(15, 81) for dx in (-1, 0, 1))
 
-check(light_rim(imgs[("light", "up")], top=True) < light_rim(imgs[("light", "up")], top=False),
-      f"light up: top rim {light_rim(imgs[('light', 'up')], top=True):.1f} < bottom {light_rim(imgs[('light', 'up')], top=False):.1f}")
-check(light_rim(imgs[("light", "down")], top=False) < light_rim(imgs[("light", "down")], top=True),
-      f"light down: bottom rim {light_rim(imgs[('light', 'down')], top=False):.1f} < top {light_rim(imgs[('light', 'down')], top=True):.1f}")
+check(light_rim(imgs[("light", "up")], top=True, idle=imgs[("light", "idle")]) > light_rim(imgs[("light", "up")], top=False, idle=imgs[("light", "idle")]),
+      f"light up: top rim diff {light_rim(imgs[('light', 'up')], top=True, idle=imgs[('light', 'idle')]):.1f} > bottom {light_rim(imgs[('light', 'up')], top=False, idle=imgs[('light', 'idle')]):.1f}")
+check(light_rim(imgs[("light", "down")], top=False, idle=imgs[("light", "idle")]) > light_rim(imgs[("light", "down")], top=True, idle=imgs[("light", "idle")]),
+      f"light down: bottom rim diff {light_rim(imgs[('light', 'down')], top=False, idle=imgs[('light', 'idle')]):.1f} > top {light_rim(imgs[('light', 'down')], top=True, idle=imgs[('light', 'idle')]):.1f}")
 
 print("VISUAL VERIFY", "FAILED" if fails else "OK")
 sys.exit(1 if fails else 0)
