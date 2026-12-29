@@ -6,7 +6,7 @@ import AppKit
 /// macOS 26+: a real `NSGlassEffectView` — `style = .regular` (legibility
 /// over a busy backdrop, per HIG), `tintColor = nil` so the system applies
 /// the user's Liquid Glass look (`NSGlassTintAmount`) and Reduce
-/// Transparency automatically, `effectIsInteractive` on macOS 27+ (inert
+/// Transparency automatically (no effectIsInteractive — the indicator window ignores mouse events
 /// in production: the floating window sets `ignoresMouseEvents = true`
 /// so the indicator never intercepts clicks — a deliberate tradeoff).
 /// Deformation is by mask ellipse: `NSGlassEffectView` composites its
@@ -64,8 +64,10 @@ final class GlassIndicatorView: NSView {
         glass.cornerRadius = fieldSize / 2
         glass.style = .regular
         glass.tintColor = nil // follow System Settings > Liquid Glass
-        if #available(macOS 27.0, *) { glass.effectIsInteractive = true }
-        // Glass surface spans the 96-pt field: shrinking it to the
+        // effectIsInteractive deliberately not set: IndicatorWindow sets
+        // ignoresMouseEvents = true, so the indicator must never take
+        // pointer events; the setting would be inert.
+        // Glass surface spans the 144-pt field: shrinking it to the
         // disc clips the deformed mask at the glass's own bounds
         // (verified: 48x48 glass yields no pill). Shading is computed
         // for the field square; the mask shapes the visible disc/pill.
@@ -286,7 +288,7 @@ final class RimView: NSView {
         defer { NSGraphicsContext.restoreGraphicsState() }
         ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, k: k).addClip()
         if let highlight = NSGradient(colors: [
-            NSColor.white.withAlphaComponent(isDarkAppearance ? 0.30 : 0.45),
+            NSColor.white.withAlphaComponent(isDarkAppearance ? 0.30 : 0.60),
             NSColor.white.withAlphaComponent(0),
         ], atLocations: [0, 1], colorSpace: NSColorSpace.deviceRGB) {
             let hot = CGPoint(x: center.x - radius * 0.35, y: center.y + radius * 0.35)
@@ -299,7 +301,7 @@ final class RimView: NSView {
         rim.lineWidth = 1.25
         rim.stroke()
         if k > 0.02 || glow > 0.05 {
-            let arc = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, k: k, halfAngle: 0.9)
+            let arc = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, k: k, halfAngle: 1.2)
             rimBase.withAlphaComponent(min(0.85 + 0.15 * k + 0.3 * glow, 1)).setStroke()
             arc.lineWidth = 1.25 + 2.5 * k + 0.75 * glow
             arc.lineCapStyle = .round
@@ -359,7 +361,7 @@ final class FallbackIndicatorView: NSView {
         discPath.stroke()
         // Rim arc on top of the dome, on the same ellipse.
         if k > 0.02 {
-            let arc = LiquidBlob.ellipsePath(center: center, radius: discRadius, phi: phi, along: along, across: across, k: k, halfAngle: 0.9)
+            let arc = LiquidBlob.ellipsePath(center: center, radius: discRadius, phi: phi, along: along, across: across, k: k, halfAngle: 1.2)
             rimBase.withAlphaComponent(min(0.85 + 0.15 * k + 0.3 * IndicatorGeometry.rimGlow(speed: speed), 1)).setStroke()
             arc.lineWidth = 1.25 + 2.5 * k + 0.75 * IndicatorGeometry.rimGlow(speed: speed)
             arc.lineCapStyle = .round
