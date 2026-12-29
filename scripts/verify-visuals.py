@@ -219,7 +219,8 @@ for state in ("up", "down"):
 # Light rim asymmetry: near-black rim on light backdrop (dark rim must
 # appear DARKER at the leading edge: lower luminance than the trailing rim).
 def light_rim(im, top=True):
-    px = im.convert("RGB").crop((CX - 8, CY - 38, CX + 8, CY - 33) if top else (CX - 8, CY + 33, CX + 8, CY + 38))
+    # Same centre-column rim band as rim_quadrant (dy 50-56, dx ±1).
+    px = im.convert("RGB").crop((CX - 1, CY - 56, CX + 2, CY - 50) if top else (CX - 1, CY + 50, CX + 2, CY + 56))
     vals = [sum(px.getpixel((x, y))) / 3 for x in range(px.width) for y in range(px.height)]
     return sum(vals) / len(vals)
 
