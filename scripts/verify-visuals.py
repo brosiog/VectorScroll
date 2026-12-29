@@ -23,7 +23,7 @@ def check(cond, msg):
 
 # Stale-PNG guard: fail if any screenshot predates the code that renders it,
 # so a standalone run cannot pass on captures from an older build.
-for src in ("GlassIndicatorView.swift", "StageWindow.swift"):
+for src in sorted(p.name for p in (ROOT.parent.parent / "Sources" / "VectorScroll").glob("*.swift")):
     src_mtime = (ROOT.parent.parent / "Sources" / "VectorScroll" / src).stat().st_mtime
     stale = [p.name for p in ROOT.glob("stage-*.png") if p.stat().st_mtime < src_mtime]
     check(not stale, f"all stage PNGs newer than {src} (stale: {stale})")
@@ -130,19 +130,33 @@ motion_path = ROOT / "stage-dark-fast-motion.png"
 if motion_path.exists():
     motion = Image.open(motion_path)
     check(motion.size == (640, 428), f"motion capture is 640x428, got {motion.size}")
-    # Tight central crop: self-capture vs find-window rects can differ by
-    # a few px at window edges; the indicator lives at the centre.
+    # Alignment-invariant: self-capture rects can differ by a few px from
+    # find-window rects, so align motion to idle by searching dx,dy in
+    # -4..4 minimising diffs in background-only regions, then measure the
+    # tight central bbox at thresh 40.
+    idle_rgb, motion_rgb = imgs[("dark", "idle")].convert("RGB"), motion.convert("RGB")
+    # Align on the static skeleton-line backdrop (x 180-460, y 60-180),
+    # which is identical between captures except for capture-path rect
+    # differences; blank side regions cannot detect such shifts.
+    def bg_diff(dx, dy):
+        return sum(1 for y in range(60, 180, 3) for x in range(180, 460, 3)
+                   if 0 <= x + dx < 640 and 0 <= y + dy < 428 and sum(abs(a - b) for a, b in zip(idle_rgb.getpixel((x, y)), motion_rgb.getpixel((x + dx, y + dy)))) > 25)
+    best = min(((bg_diff(dx, dy), dx, dy) for dx in range(-4, 5) for dy in range(-4, 5)))
+    _, dx_best, dy_best = best
+    if dx_best != 0 or dy_best != 0:
+        aligned = Image.new("RGB", (640, 428))
+        aligned.paste(motion_rgb.crop((max(0, dx_best), max(0, dy_best), min(640, 640 + dx_best), min(428, 428 + dy_best))),
+                      (max(0, -dx_best), max(0, -dy_best)))
+        motion = aligned
     tight = (CX - 80, CY - 80, CX + 80, CY + 80)
-    # thresh 80: spectrum-bar AA jitter between capture paths is < 80;
-    # the pill edge against backdrop is not.
-    w, h = diff_bbox(motion, imgs[("dark", "idle")], tight, thresh=80)
-    sw, sh = diff_bbox(imgs[("dark", "fast")], imgs[("dark", "idle")], tight, thresh=80)
-    # Self-captured 80 ms after setTarget: must be genuinely mid-flight —
-    # moved from idle but strictly smaller than the settled fast bbox.
+    w, h = diff_bbox(motion, imgs[("dark", "idle")], tight, thresh=40)
+    sw, sh = diff_bbox(imgs[("dark", "diagonal")], imgs[("dark", "idle")], tight, thresh=40)
+    # Self-captured 120 ms after setTarget: after the window-show
+    # animation, before spring saturation (~200 ms).
     check(15 < w < sw and 15 < h < sh,
-          f"dark fast-motion (80ms self-capture) mid-flight: {w}x{h}px strictly between idle and settled {sw}x{sh}px")
+          f"dark diagonal-motion (120ms self-capture, align dx={dx_best} dy={dy_best}) mid-flight: {w}x{h}px strictly between idle and settled diagonal {sw}x{sh}px")
 else:
-    check(False, "stage-dark-fast-motion.png exists (capture-states.sh self-capture)")
+    check(False, "stage-dark-fast-motion.png exists (capture-states.sh diagonal self-capture)")
 
 # Leading-edge arc position: for an up pull the top rim must be brighter
 # than the bottom; for down, the reverse. Catches the arc-centred-at-2phi

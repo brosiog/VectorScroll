@@ -7,7 +7,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APPEARANCE="$1"; STATE="$2"; OUT="$3"; SETTLE="${4:-2.5}"
 BIN=".build/release/VectorScroll"
-[ -x "$BIN" ] || swift build -c release --product VectorScroll >/dev/null
+# Rebuild if the binary predates any source (verify-tint/standalone runs
+# must not test a stale build).
+if [ ! -x "$BIN" ] || [ -n "$(find Sources -name '*.swift' -newer "$BIN" -print -quit)" ]; then
+    swift build -c release --product VectorScroll >/dev/null
+fi
 
 MARKER="/tmp/vectorscroll-stage-$APPEARANCE-$STATE.ready"
 rm -f "$MARKER"
@@ -19,10 +23,15 @@ for _ in $(seq 1 200); do [ -f "$MARKER" ] && break; sleep 0.02; done
 [ -f "$MARKER" ] || { echo "ready marker not written: $APPEARANCE/$STATE" >&2; exit 1; }
 RECT=""
 for _ in $(seq 1 40); do
-    if RECT=$(scripts/find-window "VectorScroll Stage - $APPEARANCE/$STATE" 2>/dev/null); then break; fi
+    if RECT=$(scripts/find-window "VectorScroll Stage - $APPEARANCE/$STATE" 2>/dev/null); then
+        read -r _rx _ry _rw _rh <<<"$RECT"
+        # find-window can return "0 0 0 0" before the window has a rect.
+        if [ "${_rw:-0}" -gt 0 ] && [ "${_rh:-0}" -gt 0 ]; then break; fi
+    fi
     sleep 0.05
 done
-[ -n "$RECT" ] || { echo "window not found: $APPEARANCE/$STATE" >&2; exit 1; }
+read -r _rx _ry _rw _rh <<<"$RECT"
+[ "${_rw:-0}" -gt 0 ] || { echo "window rect never valid: $APPEARANCE/$STATE" >&2; exit 1; }
 sleep "$SETTLE"
 read -r X Y W H <<<"$RECT"
 screencapture -x -R "$X,$Y,$W,$H" "$OUT"

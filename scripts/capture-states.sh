@@ -12,6 +12,8 @@ for appearance in light dark; do
 done
 # Mid-flight shot: the stage screenshots itself 80 ms after setTarget —
 # external capture cannot beat WindowServer lag vs the ~0.3 s settle.
-"$BIN" --show-stage dark fast --self-capture ".agent/screenshots/stage-dark-fast-motion.png" 80
+# 120 ms on the diagonal target (40,40): after the window-show animation
+# (~40 ms captures it) but before spring saturation (~200 ms).
+"$BIN" --show-stage dark diagonal --self-capture ".agent/screenshots/stage-dark-fast-motion.png" 120
 for _ in $(seq 1 50); do [ -f ".agent/screenshots/stage-dark-fast-motion.png" ] && break; sleep 0.1; done
 echo "captured 10 stage PNGs + motion shot"

@@ -126,6 +126,13 @@ final class GlassIndicatorView: NSView {
                 .translatedBy(x: -fieldSize / 2, y: -fieldSize / 2)
             mask.path = CGPath(ellipseIn: rect, transform: &rotation)
             glass.layer?.setNeedsDisplay()
+            // Probe (VS_PROBE_FRAME=1): resize the glass's own frame to the
+            // ellipse bbox (axis-aligned). If the glass surface follows
+            // its frame, the refraction field should deform with it.
+            if ProcessInfo.processInfo.environment["VS_PROBE_FRAME"] == "1" {
+                let w = diameter * max(along, across), h = diameter * min(along, across)
+                glass.frame = CGRect(x: fieldSize / 2 - w / 2, y: fieldSize / 2 - h / 2, width: w, height: h)
+            }
         }
         rim?.render(position: position, speed: spring.speed)
         fallback?.render(position: position, speed: spring.speed)
