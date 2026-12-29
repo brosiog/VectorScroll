@@ -111,8 +111,8 @@ enum StageWindow {
         }
         let backdrop = StageBackdropView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
         window.contentView = backdrop
-        let indicator = GlassIndicatorView(diameter: 48)
-        indicator.frame = NSRect(x: 640 / 2 - 48, y: 400 / 2 - 48, width: 96, height: 96)
+        let indicator = GlassIndicatorView() // diameter 72, fieldSize 144
+        indicator.frame = NSRect(x: 640 / 2 - 72, y: 400 / 2 - 72, width: 144, height: 144)
         backdrop.addSubview(indicator)
         window.makeKeyAndOrderFront(nil)
         app.activate()

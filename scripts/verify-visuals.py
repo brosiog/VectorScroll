@@ -82,8 +82,10 @@ for app, expect_dark in (("light", False), ("dark", True)):
     check(sat > 200, f"{app} spectrum bar present ({sat} saturated samples)")
 
 # Translucency: bar colour visible through the idle disc centre.
+# Relative saturation threshold 0.10: the highlight gradient washes
+# colour toward white, so the old 0.25 misses real (Δ≈31) colour.
 for app in ("light", "dark"):
-    sat = saturated_count(imgs[(app, "idle")], (CX - 30, CY - 30, CX + 30, CY + 30))
+    sat = saturated_count(imgs[(app, "idle")], (CX - 30, CY - 30, CX + 30, CY + 30), thresh=0.10)
     check(sat > 5, f"{app} idle disc shows bar colour through glass ({sat} saturated samples)")
 
 # Deformation vs idle, per appearance (same backdrop, only the glass moves).
@@ -197,9 +199,9 @@ else:
 # than the bottom; for down, the reverse. Catches the arc-centred-at-2phi
 # double-rotation bug (up/down came out pixel-identical).
 def rim_quadrant(im, top=True):
-    # Rim ellipse radius is 34.5 (72pt disc / 2 - 1.5) — sample the
-    # rim band 34-40px from centre.
-    px = im.convert("RGB").crop((CX - 8, CY - 40, CX + 8, CY - 34) if top else (CX - 8, CY + 34, CX + 8, CY + 40))
+    # Leading end reaches 34.5 * 1.65 ≈ 57px; the ellipse narrows to
+    # dx≈0 there, so sample narrowly: dy 50-56, dx ±4.
+    px = im.convert("RGB").crop((CX - 4, CY - 56, CX + 4, CY - 50) if top else (CX - 4, CY + 50, CX + 4, CY + 56))
     vals = [sum(px.getpixel((x, y))) / 3 for x in range(px.width) for y in range(px.height)]
     return sum(vals) / len(vals)
 
