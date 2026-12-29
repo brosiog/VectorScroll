@@ -132,7 +132,7 @@ def diff_area(a, b, box, thresh=40):
     return sum(1 for y in range(pa.height) for x in range(pa.width)
                if sum(abs(c1 - c2) for c1, c2 in zip(pa.getpixel((x, y)), pb.getpixel((x, y)))) > thresh)
 
-# Motion: self-captured 120 ms after setTarget (see capture-states.sh).
+# Motion: self-captured 100 ms after setTarget (see capture-states.sh).
 motion_path = ROOT / "stage-dark-fast-motion.png"
 w = h = 0
 if motion_path.exists():
@@ -160,10 +160,10 @@ if motion_path.exists():
     # Area, not bbox: diagonal bbox height is insensitive to stretch.
     area, settled_area = diff_area(motion, imgs[("dark", "idle")], tight), diff_area(imgs[("dark", "diagonal")], imgs[("dark", "idle")], tight)
     w, h = diff_bbox(motion, imgs[("dark", "idle")], tight, thresh=40)
-    # Self-captured 120 ms after setTarget: after the window-show
+    # Self-captured 100 ms after setTarget: after the window-show
     # animation, before spring saturation (~200 ms).
     check(200 < area < 0.96 * settled_area and w > 15 and h > 15,
-          f"dark diagonal-motion (120ms self-capture, align dx={dx_best} dy={dy_best}) mid-flight: area {area} < 0.96*settled {settled_area}, bbox {w}x{h}px")
+          f"dark diagonal-motion (100ms self-capture, align dx={dx_best} dy={dy_best}) mid-flight: area {area} < 0.96*settled {settled_area}, bbox {w}x{h}px")
 else:
     check(False, "stage-dark-fast-motion.png exists (capture-states.sh diagonal self-capture)")
 
@@ -181,7 +181,7 @@ if "motion" in dir() and motion_path.exists():
     check(ray_peak(motion, 33.7) > ray_peak(motion, 33.7 + 180),
           f"mid-flight leading ray peak {ray_peak(motion, 33.7):.1f} > trailing {ray_peak(motion, 33.7 + 180):.1f}")
 
-# Reduce Motion: ζ=1 at 120 ms is less deformed than ζ=0.55 (both
+# Reduce Motion: ζ=1 at 100 ms is less deformed than ζ=0.55 (both
 # self-captured, same rect source, so no alignment needed).
 rm_path = ROOT / "stage-dark-reduce-motion.png"
 if rm_path.exists() and "area" in dir():
@@ -189,7 +189,7 @@ if rm_path.exists() and "area" in dir():
     check(rm_img.size == (640, 428), f"reduce-motion capture is 640x428, got {rm_img.size}")
     rm_area = diff_area(rm_img, imgs[("dark", "idle")], (CX - 80, CY - 80, CX + 80, CY + 80))
     check(200 < rm_area < 0.9 * area,
-          f"Reduce Motion at 120ms less deformed than normal: area {rm_area} < 0.9*motion {area}")
+          f"Reduce Motion at 100ms less deformed than normal: area {rm_area} < 0.9*motion {area}")
 else:
     check(False, "stage-dark-reduce-motion.png exists (capture-states.sh VS_REDUCE_MOTION=1)")
 
