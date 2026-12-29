@@ -93,7 +93,7 @@ for app in ("light", "dark"):
 # subtle, so it needs a lower diff threshold than dark.
 crop = (CX - 160, CY - 160, CX + 160, CY + 160)
 expected = {"up": (lambda w, h: h > 65 and w < h), "down": (lambda w, h: h > 65 and w < h),
-            "diagonal": (lambda w, h: w > 55 and h > 55), "fast": (lambda w, h: w > 55 and h > 55)}
+            "diagonal": (lambda w, h: w > 55 and h > 45 and w > h), "fast": (lambda w, h: w > 55 and h > 55)}
 for app in ("light", "dark"):
     thresh = 5 if app == "light" else 25
     for state, ok in expected.items():
@@ -118,15 +118,21 @@ def pca_angle(a, b, thresh=25):
     sxy = sum((x - mx) * (y - my) for x, y in pts)
     return 0.5 * math.degrees(math.atan2(2 * sxy, sxx - syy))
 
-expected_angle = {"up": 90, "down": 90, "diagonal": -45, "fast": -45}
+expected_angle = {"up": 90, "down": 90, "diagonal": 45, "fast": -45}
 for state, want in expected_angle.items():
     got = pca_angle(imgs[("dark", state)], imgs[("dark", "idle")])
     # Axes are undirected: -90 deg is the same axis as 90 deg.
     check(got is not None and abs(((got - want + 90) % 180) - 90) < 12,
           f"dark {state} major axis {got} deg (want {want} deg)")
 
-# Motion: self-captured 80 ms after setTarget (see capture-states.sh).
+def diff_area(a, b, box, thresh=40):
+    pa, pb = a.convert("RGB").crop(box), b.convert("RGB").crop(box)
+    return sum(1 for y in range(pa.height) for x in range(pa.width)
+               if sum(abs(c1 - c2) for c1, c2 in zip(pa.getpixel((x, y)), pb.getpixel((x, y)))) > thresh)
+
+# Motion: self-captured 120 ms after setTarget (see capture-states.sh).
 motion_path = ROOT / "stage-dark-fast-motion.png"
+w = h = 0
 if motion_path.exists():
     motion = Image.open(motion_path)
     check(motion.size == (640, 428), f"motion capture is 640x428, got {motion.size}")
@@ -149,14 +155,27 @@ if motion_path.exists():
                       (max(0, -dx_best), max(0, -dy_best)))
         motion = aligned
     tight = (CX - 80, CY - 80, CX + 80, CY + 80)
+    # Area, not bbox: diagonal bbox height is insensitive to stretch.
+    area, settled_area = diff_area(motion, imgs[("dark", "idle")], tight), diff_area(imgs[("dark", "diagonal")], imgs[("dark", "idle")], tight)
     w, h = diff_bbox(motion, imgs[("dark", "idle")], tight, thresh=40)
-    sw, sh = diff_bbox(imgs[("dark", "diagonal")], imgs[("dark", "idle")], tight, thresh=40)
     # Self-captured 120 ms after setTarget: after the window-show
     # animation, before spring saturation (~200 ms).
-    check(15 < w < sw and 15 < h < sh,
-          f"dark diagonal-motion (120ms self-capture, align dx={dx_best} dy={dy_best}) mid-flight: {w}x{h}px strictly between idle and settled diagonal {sw}x{sh}px")
+    check(200 < area < settled_area and w > 15 and h > 15,
+          f"dark diagonal-motion (120ms self-capture, align dx={dx_best} dy={dy_best}) mid-flight: area {area} < settled {settled_area}, bbox {w}x{h}px")
 else:
     check(False, "stage-dark-fast-motion.png exists (capture-states.sh diagonal self-capture)")
+
+# Reduce Motion: ζ=1 at 120 ms is less deformed than ζ=0.55 (both
+# self-captured, same rect source, so no alignment needed).
+rm_path = ROOT / "stage-dark-reduce-motion.png"
+if rm_path.exists():
+    rm_img = Image.open(rm_path)
+    check(rm_img.size == (640, 428), f"reduce-motion capture is 640x428, got {rm_img.size}")
+    rm_area = diff_area(rm_img, imgs[("dark", "idle")], (CX - 80, CY - 80, CX + 80, CY + 80))
+    check(200 < rm_area < area,
+          f"Reduce Motion at 120ms less deformed than normal: area {rm_area} < {area}")
+else:
+    check(False, "stage-dark-reduce-motion.png exists (capture-states.sh VS_REDUCE_MOTION=1)")
 
 # Leading-edge arc position: for an up pull the top rim must be brighter
 # than the bottom; for down, the reverse. Catches the arc-centred-at-2phi

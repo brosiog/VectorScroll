@@ -42,6 +42,10 @@ final class GlassIndicatorView: NSView {
             glass.style = .regular
             glass.tintColor = nil // follow System Settings > Liquid Glass
             if #available(macOS 27.0, *) { glass.effectIsInteractive = true }
+            // Glass surface spans the 96-pt field: shrinking it to the
+            // disc clips the deformed mask at the glass's own bounds
+            // (verified: 48x48 glass yields no pill). Shading is computed
+            // for the field square; the mask shapes the visible disc/pill.
             glass.frame = bounds
             glass.wantsLayer = true
             let mask = CAShapeLayer()
@@ -83,8 +87,10 @@ final class GlassIndicatorView: NSView {
     private func startTicking() {
         guard tickTimer == nil else { return }
         lastTick = ProcessInfo.processInfo.systemUptime
+        // Timer fires on the main run loop; assumeIsolated is safe for
+        // the same reason as EventTapController's tap callback.
         tickTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+            MainActor.assumeIsolated { self?.tick() }
         }
     }
 
@@ -95,7 +101,9 @@ final class GlassIndicatorView: NSView {
     }
 
     private func tick() {
-        spring.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        // VS_REDUCE_MOTION=1 forces critical damping for the stage harness.
+        spring.reduceMotion = ProcessInfo.processInfo.environment["VS_REDUCE_MOTION"] == "1"
+            || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = lastTick.map { now - $0 } ?? 1.0 / 60
         lastTick = now
@@ -117,7 +125,8 @@ final class GlassIndicatorView: NSView {
             // rotates opposite to the y-down intuition; atan2(uy, ux)
             // (Cocoa y-up) yields the `/` pill for up-right pull.
             let theta = atan2(uy, ux)
-            // Long axis initially along +x (layer space), then rotated by theta.
+            // Long axis initially along +x (layer space), then rotated by
+            // theta around the field centre (fieldSize/2, fieldSize/2).
             let rect = CGRect(x: (fieldSize - diameter * along) / 2,
                               y: (fieldSize - diameter * across) / 2,
                               width: diameter * along, height: diameter * across)

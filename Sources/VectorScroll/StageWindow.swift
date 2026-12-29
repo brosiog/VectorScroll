@@ -22,7 +22,7 @@ enum StageState {
         case .idle: return .init(x: 0, y: 0)
         case .up: return .init(x: 0, y: 32)
         case .down: return .init(x: 0, y: -32)
-        case .diagonal: return .init(x: 28, y: 28)
+        case .diagonal: return .init(x: 24, y: -16) // down-right, magnitude ~29: below saturation
         case .fast: return .init(x: 56, y: 56) // magnitude ~79: past saturation
         }
     }

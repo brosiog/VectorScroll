@@ -27,6 +27,6 @@ print(f"frame-probe bbox vs idle: {bp}; mask-clip up bbox: {bn}")
 # A working frame deformation would reproduce the clean 48x74 pill
 # (height 74 from along=1.65). The shard stays ~disc height (48) —
 # frame resize is not a deformation API.
-assert bp[1] < 60, f"frame resize unexpectedly produced a pill ({bp}) — revisit mask approach"
+assert bp[1] < 55, f"frame resize unexpectedly produced a pill ({bp}) — revisit mask approach"
 print("PROBE OK: glass frame resize does not deform the glass surface (shard only)")
 PY
