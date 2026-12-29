@@ -288,7 +288,7 @@ final class RimView: NSView {
         defer { NSGraphicsContext.restoreGraphicsState() }
         ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, k: k).addClip()
         if let highlight = NSGradient(colors: [
-            NSColor.white.withAlphaComponent(isDarkAppearance ? 0.30 : 0.60),
+            NSColor.white.withAlphaComponent(isDarkAppearance ? 0.30 : 0.40),
             NSColor.white.withAlphaComponent(0),
         ], atLocations: [0, 1], colorSpace: NSColorSpace.deviceRGB) {
             let hot = CGPoint(x: center.x - radius * 0.35, y: center.y + radius * 0.35)

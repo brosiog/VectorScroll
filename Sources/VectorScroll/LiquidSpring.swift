@@ -55,7 +55,7 @@ public struct LiquidSpring: Sendable {
 public enum IndicatorGeometry {
     public static let saturationPoints: Double = 40
     public static let maxAlongScale: Double = 1.65
-    public static let minAcrossScale: Double = 0.70
+    public static let minAcrossScale: Double = 0.85 // mockup pill width ≈ 55% of height
 
     /// (along, across) scale factors for a pull vector. Identity at zero.
     public static func stretch(for pull: ScrollPoint) -> (along: Double, across: Double) {
