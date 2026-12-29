@@ -62,7 +62,7 @@ final class GlassIndicatorView: NSView {
         // cornerRadius is capped (~0.4× width) by the system; the
         // mask ellipse below is what shapes the disc/pill.
         glass.cornerRadius = fieldSize / 2
-        glass.style = .regular
+        glass.style = .regular // .clear measured worse on light (245.0 vs 247.4 centre lum)
         glass.tintColor = nil // follow System Settings > Liquid Glass
         // effectIsInteractive deliberately not set: IndicatorWindow sets
         // ignoresMouseEvents = true, so the indicator must never take

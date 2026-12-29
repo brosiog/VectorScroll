@@ -123,11 +123,15 @@ def pca_angle(a, b, thresh=25):
 
 # Diagonal target is (24,-16): atan2(16,24) = 33.7 deg in image coords.
 expected_angle = {"up": 90, "down": 90, "diagonal": 33.7, "fast": -45}
+# Axes are undirected: -90 deg is the same axis as 90 deg.
 for state, want in expected_angle.items():
     got = pca_angle(imgs[("dark", state)], imgs[("dark", "idle")])
-    # Axes are undirected: -90 deg is the same axis as 90 deg.
     check(got is not None and abs(((got - want + 90) % 180) - 90) < 12,
           f"dark {state} major axis {got} deg (want {want} deg)")
+    # Light glass is faint, so its PCA needs the lower threshold.
+    got_l = pca_angle(imgs[("light", state)], imgs[("light", "idle")], thresh=5)
+    check(got_l is not None and abs(((got_l - want + 90) % 180) - 90) < 12,
+          f"light {state} major axis {got_l} deg (want {want} deg, thresh 5)")
 
 def diff_area(a, b, box, thresh=40):
     pa, pb = a.convert("RGB").crop(box), b.convert("RGB").crop(box)
