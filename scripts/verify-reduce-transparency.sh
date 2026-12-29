@@ -10,10 +10,11 @@ from PIL import Image
 def saturated_samples(path):
     im = Image.open(path).convert("RGB").crop((300, 208, 340, 248))
     return sum(1 for y in range(40) for x in range(40)
-               if max(im.getpixel((x, y))) - min(im.getpixel((x, y))) > 40)
+               if max(im.getpixel((x, y))) - min(im.getpixel((x, y))) > 30)
 glass = saturated_samples(".agent/screenshots/rt-dark-idle.png")
 rt = saturated_samples(".agent/screenshots/rt-dark-idle-rt.png")
-print(f"disc-centre saturated samples: glass {glass}, Reduce Transparency {rt}")
+print(f"disc-centre saturated samples (thresh 30): glass {glass}, Reduce Transparency {rt}")
+assert glass > 200, f"glass control shows no spectrum bleed ({glass}) — capture suspect"
 assert rt < 20, f"Reduce Transparency fallback is not opaque (saturated samples {rt})"
 print("REDUCE TRANSPARENCY VERIFY OK")
 PY

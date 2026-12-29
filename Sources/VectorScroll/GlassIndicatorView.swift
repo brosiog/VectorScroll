@@ -300,8 +300,8 @@ final class RimView: NSView {
         rim.stroke()
         if k > 0.02 || glow > 0.05 {
             let arc = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, k: k, halfAngle: 0.9)
-            rimBase.withAlphaComponent(min(0.7 + 0.3 * k + 0.3 * glow, 1)).setStroke()
-            arc.lineWidth = 1.25 + 1.25 * k + 0.75 * glow
+            rimBase.withAlphaComponent(min(0.85 + 0.15 * k + 0.3 * glow, 1)).setStroke()
+            arc.lineWidth = 1.25 + 2.5 * k + 0.75 * glow
             arc.lineCapStyle = .round
             arc.stroke()
         }
@@ -360,8 +360,8 @@ final class FallbackIndicatorView: NSView {
         // Rim arc on top of the dome, on the same ellipse.
         if k > 0.02 {
             let arc = LiquidBlob.ellipsePath(center: center, radius: discRadius, phi: phi, along: along, across: across, k: k, halfAngle: 0.9)
-            rimBase.withAlphaComponent(min(0.7 + 0.3 * k + 0.3 * IndicatorGeometry.rimGlow(speed: speed), 1)).setStroke()
-            arc.lineWidth = 1.25 + 1.25 * k + 0.75 * IndicatorGeometry.rimGlow(speed: speed)
+            rimBase.withAlphaComponent(min(0.85 + 0.15 * k + 0.3 * IndicatorGeometry.rimGlow(speed: speed), 1)).setStroke()
+            arc.lineWidth = 1.25 + 2.5 * k + 0.75 * IndicatorGeometry.rimGlow(speed: speed)
             arc.lineCapStyle = .round
             arc.stroke()
         }

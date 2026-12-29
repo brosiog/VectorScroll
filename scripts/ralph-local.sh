@@ -8,4 +8,5 @@ echo "== capture states =="; scripts/capture-states.sh
 echo "== verify visuals =="; python3 scripts/verify-visuals.py
 echo "== tint check =="; scripts/verify-tint.sh
 echo "== glass deformation probe =="; scripts/probe-glass-transform.sh
+echo "== reduce transparency check =="; scripts/verify-reduce-transparency.sh
 echo "RALPH GATE OK (task ${1:-?})"
