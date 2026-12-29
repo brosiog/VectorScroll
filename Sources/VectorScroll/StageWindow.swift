@@ -114,6 +114,11 @@ enum StageWindow {
         window.makeKeyAndOrderFront(nil)
         app.activate()
         indicator.setTarget(state.target)
+        // Ready marker: written immediately after retargeting so
+        // capture-one.sh can time its settle wait from t=0, not from
+        // when CGWindowList happened to see the window.
+        let marker = "/tmp/vectorscroll-stage-\(appearance)-\(state.rawValue).ready"
+        try? "".write(toFile: marker, atomically: true, encoding: .utf8)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { exit(0) }
         app.run()
     }
