@@ -10,9 +10,9 @@ for appearance in light dark; do
         scripts/capture-one.sh "$appearance" "$state" ".agent/screenshots/stage-$appearance-$state.png"
     done
 done
-# Mid-flight shot: the stage screenshots itself 120 ms after setTarget —
+# Mid-flight shot: the stage screenshots itself 100 ms after setTarget —
 # external capture cannot beat WindowServer lag vs the ~0.3 s settle.
-# 120 ms on the diagonal target (24,-16): after the window-show animation
+# 100 ms on the diagonal target (24,-16): after the window-show animation
 # (~40 ms captures it) but before spring saturation (~200 ms).
 "$BIN" --show-stage dark diagonal --self-capture ".agent/screenshots/stage-dark-fast-motion.png" 100
 for _ in $(seq 1 50); do [ -f ".agent/screenshots/stage-dark-fast-motion.png" ] && break; sleep 0.1; done

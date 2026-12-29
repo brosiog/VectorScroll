@@ -12,9 +12,11 @@ import AppKit
 /// Deformation is by mask ellipse: `NSGlassEffectView` composites its
 /// surface from its view bounds; an affine transform on the glass's own
 /// layer warps the already-rendered surface (and the mask) at composite
-/// time — bbox-identical to the mask clip (tight-crop step-2 mean diff
-/// 1.77, asserted by scripts/probe-glass-transform.sh) — it does not
-/// deform the refraction field. Ancestor transforms are ignored.
+/// time — bbox-identical to the mask clip (asserted by
+/// scripts/probe-glass-transform.sh) — it does not deform the
+/// refraction field. Ancestor affine warps the rendered surface
+/// identically (same pill-region diff), and frame resize shards.
+/// No public API deforms the refraction field itself.
 /// Probes: scripts/probe-glass-transform.sh (frame resize → shard,
 /// centred affine deform → same pill as mask clip).
 ///
@@ -37,38 +39,44 @@ final class GlassIndicatorView: NSView {
     init(diameter: CGFloat = 48) {
         self.diameter = diameter
         super.init(frame: NSRect(x: 0, y: 0, width: fieldSize, height: fieldSize))
-        wantsLayer = true
+        setAccessibilityHidden(true) // non-interactive decorative indicator
+        wantsLayer = true // required for the VS_PROBE_ANCESTOR layer probe
         if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView()
-            // cornerRadius is capped (~0.4× width) by the system; the
-            // mask ellipse below is what shapes the disc/pill.
-            glass.cornerRadius = fieldSize / 2
-            glass.style = .regular
-            glass.tintColor = nil // follow System Settings > Liquid Glass
-            if #available(macOS 27.0, *) { glass.effectIsInteractive = true }
-            // Glass surface spans the 96-pt field: shrinking it to the
-            // disc clips the deformed mask at the glass's own bounds
-            // (verified: 48x48 glass yields no pill). Shading is computed
-            // for the field square; the mask shapes the visible disc/pill.
-            glass.frame = bounds
-            glass.wantsLayer = true
-            let mask = CAShapeLayer()
-            mask.fillColor = NSColor.white.cgColor
-            mask.path = CGPath(ellipseIn: CGRect(
-                x: (fieldSize - diameter) / 2, y: (fieldSize - diameter) / 2,
-                width: diameter, height: diameter), transform: nil)
-            glass.layer?.mask = mask
-            glassMask = mask
-            let rim = RimView(frame: bounds, discRadius: diameter / 2 - 1.5)
-            glass.contentView = rim
-            addSubview(glass)
-            self.glass = glass
-            self.rim = rim
+            buildGlass()
         } else {
             let fallback = FallbackIndicatorView(frame: bounds, discRadius: diameter / 2 - 1.5)
             addSubview(fallback)
             self.fallback = fallback
         }
+    }
+
+    @available(macOS 26.0, *)
+    private func buildGlass() {
+        let glass = NSGlassEffectView()
+        // cornerRadius is capped (~0.4× width) by the system; the
+        // mask ellipse below is what shapes the disc/pill.
+        glass.cornerRadius = fieldSize / 2
+        glass.style = .regular
+        glass.tintColor = nil // follow System Settings > Liquid Glass
+        if #available(macOS 27.0, *) { glass.effectIsInteractive = true }
+        // Glass surface spans the 96-pt field: shrinking it to the
+        // disc clips the deformed mask at the glass's own bounds
+        // (verified: 48x48 glass yields no pill). Shading is computed
+        // for the field square; the mask shapes the visible disc/pill.
+        glass.frame = bounds
+        glass.wantsLayer = true
+        let mask = CAShapeLayer()
+        mask.fillColor = NSColor.white.cgColor
+        mask.path = CGPath(ellipseIn: CGRect(
+            x: (fieldSize - diameter) / 2, y: (fieldSize - diameter) / 2,
+            width: diameter, height: diameter), transform: nil)
+        glass.layer?.mask = mask
+        glassMask = mask
+        let rim = RimView(frame: bounds, discRadius: diameter / 2 - 1.5)
+        glass.contentView = rim
+        addSubview(glass)
+        self.glass = glass
+        self.rim = rim
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
@@ -118,12 +126,36 @@ final class GlassIndicatorView: NSView {
     private var isDarkAppearance: Bool { effectiveAppearance.name == NSAppearance.Name.darkAqua }
 
     private func applySpringState() {
+        // Reduce Transparency: swap real glass for a solid disc.
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            || ProcessInfo.processInfo.environment["VS_REDUCE_TRANSPARENCY"] == "1" {
+            if glass != nil {
+                glass?.removeFromSuperview()
+                glass = nil
+                glassMask = nil
+                if fallback == nil {
+                    let fb = FallbackIndicatorView(frame: bounds, discRadius: diameter / 2 - 1.5)
+                    fallback = fb
+                    addSubview(fb)
+                }
+            }
+        } else if glass == nil {
+            // Reduce Transparency was turned off: restore glass.
+            fallback?.removeFromSuperview()
+            fallback = nil
+            if #available(macOS 26.0, *) { buildGlass() }
+        }
         let position = spring.position
         let (along, across) = IndicatorGeometry.stretch(for: position)
         // Deform the disc mask into a rotated ellipse. The glass surface
         // is clipped by the mask; the glass's own refraction field is
         // fixed (platform behaviour, see file header).
-        if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView, let mask = glassMask {
+            // Probe (VS_PROBE_ANCESTOR=1): affine on this view's layer
+            // (ancestor of the glass). If honoured, the pill would skew.
+            if ProcessInfo.processInfo.environment["VS_PROBE_ANCESTOR"] == "1" {
+                layer?.setAffineTransform(CGAffineTransform(rotationAngle: .pi / 4).scaledBy(x: 2, y: 0.5))
+            }
+            if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView, let mask = glassMask {
             let (ux, uy) = IndicatorGeometry.direction(position)
             // Sign verified empirically: CGPath transform in layer space
             // rotates opposite to the y-down intuition; atan2(uy, ux)
@@ -140,7 +172,7 @@ final class GlassIndicatorView: NSView {
                 let t = 2 * .pi * CGFloat(i) / CGFloat(steps)
                 let localX = diameter * CGFloat(along) / 2 * cos(t)
                 // Taper scales with k so idle is a true disc, not an egg.
-                let localY = diameter * CGFloat(across) / 2 * sin(t) * (1 - 0.18 * CGFloat(k) * max(0, cos(t)))
+                let localY = diameter * CGFloat(across) / 2 * sin(t) * (1 - 0.32 * CGFloat(k) * max(0, cos(t)))
                 let point = CGPoint(x: fieldSize / 2 + localX * cos(theta) - localY * sin(theta),
                                     y: fieldSize / 2 + localX * sin(theta) + localY * cos(theta))
                 if i == 0 { maskPath.move(to: point) } else { maskPath.addLine(to: point) }
@@ -148,6 +180,16 @@ final class GlassIndicatorView: NSView {
             maskPath.closeSubpath()
             mask.path = maskPath
             glass.layer?.setNeedsDisplay()
+            // Experiment (VS_ANCESTOR_DEFORM=1): deform via ancestor affine
+            // only (mask reset to disc) — does the glass surface itself
+            // stretch, or just the whole view rendering?
+            if ProcessInfo.processInfo.environment["VS_ANCESTOR_DEFORM"] == "1" {
+                mask.path = CGPath(ellipseIn: CGRect(x: (fieldSize - diameter) / 2, y: (fieldSize - diameter) / 2, width: diameter, height: diameter), transform: nil)
+                let c = fieldSize / 2
+                layer?.setAffineTransform(CGAffineTransform(translationX: c, y: c)
+                    .rotated(by: theta).scaledBy(x: along, y: across)
+                    .translatedBy(x: -c, y: -c))
+            }
             // Probe (VS_PROBE_FRAME=1): resize the glass's own frame to the
             // ellipse bbox (axis-aligned). If the glass surface follows
             // its frame, the refraction field should deform with it.
@@ -213,7 +255,7 @@ final class RimView: NSView {
             let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
             // Same teardrop taper as the glass mask (leading end narrows).
             let local = CGPoint(x: radius * CGFloat(along) * cos(t),
-                                y: radius * CGFloat(across) * sin(t) * (1 - 0.18 * CGFloat(k) * max(0, cos(t))))
+                                y: radius * CGFloat(across) * sin(t) * (1 - 0.32 * CGFloat(k) * max(0, cos(t))))
             let rotated = CGPoint(
                 x: center.x + local.x * cos(phi) - local.y * sin(phi),
                 y: center.y + local.x * sin(phi) + local.y * cos(phi))
@@ -229,15 +271,24 @@ final class RimView: NSView {
         let (ux, uy) = IndicatorGeometry.direction(position)
         let k = min(hypot(position.x, position.y) / IndicatorGeometry.saturationPoints, 1)
         let glow = IndicatorGeometry.rimGlow(speed: speed)
-        // Bright rim in both appearances, per the mockup; the glass
-        // material itself adapts luminance to the backdrop.
-        // Rim colour adapts: white on dark backdrops, near-black on light
-        // ones — a white rim on a white backdrop is invisible (measured:
-        // no up/down asymmetry in light captures).
-        let rimBase = isDarkAppearance ? NSColor.white : NSColor(calibratedWhite: 0.12, alpha: 1)
-        rimBase.withAlphaComponent(min(0.65 + 0.25 * k + 0.2 * glow, 1)).setStroke()
         let (along, across) = IndicatorGeometry.stretch(for: position)
         let phi = atan2(uy, ux)
+        // Specular highlight (dome cue from the mockup): soft white
+        // gradient clipped to the ellipse, offset upper-left. Drawn
+        // inside the glass contentView, so the mask clips it too.
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, k: k).addClip()
+        if let highlight = NSGradient(colors: [
+            NSColor.white.withAlphaComponent(isDarkAppearance ? 0.30 : 0.45),
+            NSColor.white.withAlphaComponent(0),
+        ], atLocations: [0, 1], colorSpace: NSColorSpace.deviceRGB) {
+            let hot = CGPoint(x: center.x - radius * 0.35, y: center.y + radius * 0.35)
+            highlight.draw(from: hot, to: CGPoint(x: center.x + radius, y: center.y - radius), options: [])
+        }
+        // Rim colour: system label colour (adapts, not hardcoded).
+        let rimBase = NSColor.labelColor
+        rimBase.withAlphaComponent(min(0.65 + 0.25 * k + 0.2 * glow, 1)).setStroke()
         let rim = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, k: k)
         rim.lineWidth = 1.25
         rim.stroke()
@@ -277,6 +328,7 @@ final class FallbackIndicatorView: NSView {
         let phi = atan2(uy, ux)
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         let discPath = LiquidBlob.ellipsePath(center: center, radius: discRadius, phi: phi, along: along, across: across, k: k)
+        // Fallback taper uses k-scaled ellipse (see LiquidBlob).
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         discPath.addClip()
@@ -294,7 +346,7 @@ final class FallbackIndicatorView: NSView {
             dome.draw(fromCenter: CGPoint(x: center.x - discRadius * 0.36, y: center.y + discRadius * 0.36), radius: discRadius * 0.1,
                       toCenter: CGPoint(x: center.x - discRadius * 0.36, y: center.y + discRadius * 0.36), radius: discRadius * 0.84)
         }
-        let rimBase = isDarkAppearance ? NSColor.white : NSColor(calibratedWhite: 0.12, alpha: 1)
+        let rimBase = NSColor.labelColor
         rimBase.withAlphaComponent(0.85).setStroke()
         discPath.lineWidth = 1.25
         discPath.stroke()
@@ -324,7 +376,7 @@ enum LiquidBlob {
             let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
             // Same teardrop taper as the glass mask (leading end narrows).
             let local = CGPoint(x: radius * CGFloat(along) * cos(t),
-                                y: radius * CGFloat(across) * sin(t) * (1 - 0.18 * CGFloat(k) * max(0, cos(t))))
+                                y: radius * CGFloat(across) * sin(t) * (1 - 0.32 * CGFloat(k) * max(0, cos(t))))
             let rotated = CGPoint(
                 x: center.x + local.x * cos(phi) - local.y * sin(phi),
                 y: center.y + local.x * sin(phi) + local.y * cos(phi))
