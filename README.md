@@ -58,3 +58,28 @@ probe shows the origin move on both axes.
 - Injected events carry an `eventSourceUserData` marker so the event tap
   passes its own events through untouched.
 - Settings persist to `UserDefaults` on every change; no Apply step.
+
+## Liquid Glass indicator & verification
+
+The anchor indicator is a real `NSGlassEffectView` (macOS 26+): `.regular`
+style, `tintColor = nil` (follows System Settings > Liquid Glass /
+Reduce Transparency), `effectIsInteractive` on macOS 27+. A spring-damper
+(`LiquidSpring`) stretches the glass via its mask ellipse toward the
+pointer — disc at idle, ~2.4:1 pill at saturation — with rim brightening
+on the leading edge. Reduce Motion switches the spring to critical
+damping. Settings uses the system grouped Form (no hand-applied glass in
+the content layer, per HIG).
+
+Verify empirically (no eyeballing):
+
+```sh
+scripts/ralph-local.sh  # swift test + capture 10 stage states + pixel asserts + tint check
+scripts/capture-states.sh   # light/dark x idle/up/down/diagonal/fast -> .agent/screenshots/
+python3 scripts/verify-visuals.py
+scripts/verify-tint.sh      # NSGlassTintAmount 0 vs 100 must change disc luminance
+VectorScroll --show-stage dark fast   # mockup backdrop + real indicator, 5 s
+```
+
+Ralph-loop adaptation: upstream `ralph.sh` needs Docker Sandboxes;
+`scripts/ralph-local.sh` + `.agent/` (PRD, tasks.json, PROMPT.md, logs)
+run the same one-task/promise/commit loop natively.

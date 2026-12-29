@@ -86,6 +86,16 @@ final class SettingsModel {
         settings = .defaults
     }
 
+    /// Launch this app's `--show-stage` verification harness (real glass
+    /// indicator over the mockup backdrop) for visual inspection.
+    func openStage(appearance: String, state: String) {
+        guard let executable = Bundle.main.executableURL else { return }
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = ["--show-stage", appearance, state]
+        try? process.run()
+    }
+
     /// `com.apple.Privacy.*` identifiers land on the general Accessibility
     /// pane on current macOS; the PrivacySecurity.extension query form
     /// deep-links to the actual permission list (verified on this machine).

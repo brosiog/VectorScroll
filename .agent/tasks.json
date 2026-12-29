@@ -20,7 +20,7 @@
   {
     "id": "4",
     "title": "HIG/settings pass + build-app install + probe/diagnose",
-    "passes": false,
+    "passes": true,
     "priority": 4
   }
 ]
