@@ -357,7 +357,9 @@ final class EventTapController {
         tickTimer = nil
         calculator.reset()
         lastTick = ProcessInfo.processInfo.systemUptime
-        if model.settings.showIndicator { indicator.show(atCocoaPoint: CGPoint(x: anchor.x, y: anchor.y)) }
+        if model.settings.showIndicator {
+            indicator.show(atCocoaPoint: CGPoint(x: anchor.x, y: anchor.y))
+        }
         let timer = DispatchSource.makeTimerSource(queue: .main)
         tickTimer = timer
         timer.schedule(deadline: .now() + 1.0 / 60, repeating: 1.0 / 60)

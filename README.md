@@ -75,6 +75,24 @@ produced by clipping the real glass surface with a rotated ellipse
 mask; the glass itself still refracts the backdrop inside the clip. Reduce Motion
 switches the spring to critical damping. Settings uses the system grouped
 Form (no hand-applied glass in the content layer, per HIG).
+By default on macOS 26 and later, the indicator is an AppKit
+`NSGlassEffectView` (`.clear`, capsule `cornerRadius`) as the floating
+panel's `contentView`. The panel is non-opaque and click-through
+(`ignoresMouseEvents`), and becomes the key window on engage and resigns
+on release: macOS renders clear, refractive glass only in a key window —
+a non-key panel gets an opaque frost slab (measured sharpness ratio
+0.02 vs 0.35 key). The spring stretches the capsule anisotropically
+(axis-aligned bounding box of the rotated ellipse); taper and rotation
+are not expressible with a standard shape. Reduce Motion uses critical
+damping. Reduce Transparency and older systems use an opaque,
+appearance-aware fallback. No ScreenCaptureKit / Screen Recording
+permission is used. The floating indicator and the stage share this
+renderer.
+
+Run `scripts/probe-glass-transform.sh` to compare a bare 12-point grid
+with the native idle and stretched surfaces. The probe tracks a vertical
+line near the shoulder and centre of the lens. Set `VS_FLOATING=1` with
+`--show-stage` to exercise the actual overlay above the sample window.
 
 Verify empirically (no eyeballing):
 

@@ -47,7 +47,7 @@ struct SettingsView: View {
                 Toggle("Reverse vertical", isOn: Binding(get: { model.settings.reverseVertical }, set: { model.settings.reverseVertical = $0 }))
                 Toggle("Reverse horizontal", isOn: Binding(get: { model.settings.reverseHorizontal }, set: { model.settings.reverseHorizontal = $0 }))
                 Toggle("Show anchor indicator", isOn: Binding(get: { model.settings.showIndicator }, set: { model.settings.showIndicator = $0 }))
-                Text("The indicator uses real system Liquid Glass (regular variant) and follows your Liquid Glass and Reduce Transparency settings. It stretches toward the pointer as scrolling accelerates.")
+                Text("The indicator is native Liquid Glass: it becomes the key window while engaged so the glass renders clear and refractive over other apps. Clicks pass through it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Button("Preview indicator — dark / fast scroll") { model.openStage(appearance: "dark", state: "fast") }

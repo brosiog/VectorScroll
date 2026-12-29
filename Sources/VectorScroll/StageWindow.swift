@@ -2,7 +2,7 @@ import AppKit
 
 /// Verification harness: one titled window reproducing the mockup
 /// backdrop (skeleton text lines + spectrum bar) with the real
-/// `GlassIndicatorView` centred on the bar, appearance forced and the
+/// `NativeGlassView` centred on the bar, appearance forced and the
 /// spring driven to a named state's target pull. `scripts/capture-states.sh`
 /// finds the window by title via CGWindowList and screenshots its rect.
 ///
@@ -59,6 +59,21 @@ final class StageBackdropView: NSView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
 
     override func draw(_ dirtyRect: NSRect) {
+        // Refraction experiment: high-contrast 12pt grid (white lines on
+        // black), replacing skeleton + spectrum. Grid-line displacement
+        // inside the glass measures refraction.
+        if ProcessInfo.processInfo.environment["VS_GRID"] == "1" {
+            NSColor.black.setFill()
+            bounds.fill()
+            NSColor.white.setFill()
+            for gx in stride(from: 0, through: Int(bounds.width), by: 12) {
+                NSRect(x: CGFloat(gx), y: 0, width: 1, height: bounds.height).fill()
+            }
+            for gy in stride(from: 0, through: Int(bounds.height), by: 12) {
+                NSRect(x: 0, y: CGFloat(gy), width: bounds.width, height: 1).fill()
+            }
+            return
+        }
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let bg = dark ? NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.09, alpha: 1)
                       : NSColor(calibratedRed: 0.96, green: 0.96, blue: 0.97, alpha: 1)
@@ -77,6 +92,12 @@ final class StageBackdropView: NSView {
             NSBezierPath(roundedRect: NSRect(x: bounds.width * 0.18, y: bounds.height * 0.24 - CGFloat(i) * 22,
                                              width: bounds.width * w, height: 5),
                          xRadius: 2.5, yRadius: 2.5).fill()
+        }
+        if ProcessInfo.processInfo.environment["VS_SHOWCASE"] == "1" {
+            for offset in [-48, -32, -16, 16, 32, 48] {
+                let row = NSRect(x: 192, y: bounds.midY + CGFloat(offset), width: 256, height: 2)
+                NSBezierPath(roundedRect: row, xRadius: 1, yRadius: 1).fill()
+            }
         }
         // Spectrum bar through the centre.
         let bar = NSRect(x: 0, y: bounds.midY - 6, width: bounds.width, height: 12)
@@ -111,12 +132,50 @@ enum StageWindow {
         }
         let backdrop = StageBackdropView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
         window.contentView = backdrop
-        let indicator = GlassIndicatorView() // diameter 72, fieldSize 144
-        indicator.frame = NSRect(x: 640 / 2 - 72, y: 400 / 2 - 72, width: 144, height: 144)
-        backdrop.addSubview(indicator)
+        // VS_NO_GLASS: solid fallback disc (no refraction) for the
+        // matched control. VS_HIDE_INDICATOR: bare backdrop.
+        let noGlass = ProcessInfo.processInfo.environment["VS_NO_GLASS"] == "1"
+        let hide = ProcessInfo.processInfo.environment["VS_HIDE_INDICATOR"] == "1"
+        let floating = ProcessInfo.processInfo.environment["VS_FLOATING"] == "1"
+        if !hide && !floating {
+            let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+                || ProcessInfo.processInfo.environment["VS_REDUCE_TRANSPARENCY"] == "1"
+            if noGlass || opaque {
+                let fb = FallbackIndicatorView(frame: NSRect(x: 0, y: 0, width: 144, height: 144), discRadius: 34.5)
+                fb.frame = NSRect(x: 640 / 2 - 72, y: 400 / 2 - 72, width: 144, height: 144)
+                backdrop.addSubview(fb)
+                fb.setTarget(state.target)
+            } else if #available(macOS 26, *) {
+                let glass = NativeGlassView()
+                glass.frame = NSRect(x: 640 / 2 - 72, y: 400 / 2 - 72, width: 144, height: 144)
+                backdrop.addSubview(glass)
+                glass.setTarget(state.target)
+            } else {
+                let fb = FallbackIndicatorView(frame: NSRect(x: 0, y: 0, width: 144, height: 144), discRadius: 34.5)
+                fb.frame = NSRect(x: 640 / 2 - 72, y: 400 / 2 - 72, width: 144, height: 144)
+                backdrop.addSubview(fb)
+                fb.setTarget(state.target)
+            }
+        }
         window.makeKeyAndOrderFront(nil)
         app.activate()
-        indicator.setTarget(state.target)
+        let showcase = ProcessInfo.processInfo.environment["VS_SHOWCASE"] == "1"
+        if floating {
+            let overlay = IndicatorWindow()
+            let centre = window.convertPoint(toScreen: CGPoint(x: 320, y: 200))
+            overlay.show(atCocoaPoint: centre)
+            overlay.update(pull: CGPoint(x: state.target.x, y: state.target.y))
+            if showcase {
+                let pulls: [StageState] = [.up, .idle, .down, .diagonal, .fast, .idle, .fast, .idle]
+                for (index, pull) in pulls.enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.8 + Double(index) * 0.92) {
+                        overlay.update(pull: CGPoint(x: pull.target.x, y: pull.target.y))
+                    }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (showcase ? 12 : 6)) { overlay.hide() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (showcase ? 13.5 : 7.5)) { exit(0) }
+        }
         // Ready marker: written immediately after retargeting so
         // capture-one.sh can time its settle wait from t=0, not from
         // when CGWindowList happened to see the window.
@@ -136,7 +195,9 @@ enum StageWindow {
             app.run()
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { exit(0) }
+        if !floating {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (showcase ? 12 : 5)) { exit(0) }
+        }
         app.run()
     }
 }
