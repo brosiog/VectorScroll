@@ -128,8 +128,10 @@ enum HiddenModes {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
             log("probe after +100 vertical origin=\(scroll.contentView.bounds.origin)")
-            ScrollInjector.postScroll(wheel1: 0, wheel2: 100, at: windowCentreCG())
-            log("probe posted wheel2=100")
+            // wheel2 -100 moves the origin right (pointer-right sign);
+            // +100 from x=0 would clamp and look like a no-op.
+            ScrollInjector.postScroll(wheel1: 0, wheel2: -100, at: windowCentreCG())
+            log("probe posted wheel2=-100")
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
             log("probe after +100 horizontal origin=\(scroll.contentView.bounds.origin)")
