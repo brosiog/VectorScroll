@@ -117,25 +117,26 @@ for state, want in expected_angle.items():
     check(got is not None and abs(((got - want + 180) % 360) - 180) < 12,
           f"dark {state} major axis {got} deg (want {want} deg)")
 
-# Motion: mid-flight capture (0.35 s) must already be stretched and its
-# rim ring brighter than the settled fast capture (speed-linked glow).
+# Motion: mid-flight capture (0.15 s, near peak spring speed) must already
+# be stretched and its rim ring clearly brighter than the settled fast
+# capture (speed-linked glow). Delta > 1.0 at full precision, not rounded.
 motion_path = ROOT / "stage-dark-fast-motion.png"
 if motion_path.exists():
     motion = Image.open(motion_path)
     w, h = diff_bbox(motion, imgs[("dark", "idle")], crop)
-    check(w > 40 and h > 40, f"dark fast-motion (0.35s) already stretched: bbox {w}x{h}px")
-    def ring_lum(im):
+    check(w > 40 and h > 40, f"dark fast-motion (0.15s) already stretched: bbox {w}x{h}px")
+    def ring_peak(im):
+        # Peak brightness in the rim annulus: the leading-edge arc's glow
+        # is a local maximum; a mean over the annulus dilutes it.
         px = im.convert("RGB").crop((CX - 24, CY - 24, CX + 24, CY + 24))
-        vals = []
-        for y in range(px.height):
-            for x in range(px.width):
-                if 18 <= math.hypot(x - 24, y - 24) <= 24:
-                    vals.append(sum(px.getpixel((x, y))) / 3)
-        return sum(vals) / len(vals)
-    check(ring_lum(motion) > ring_lum(imgs[("dark", "fast")]),
-          f"mid-flight rim glow {ring_lum(motion):.1f} > settled {ring_lum(imgs[('dark', 'fast')]):.1f}")
+        return max(sum(px.getpixel((x, y))) / 3
+                   for y in range(px.height) for x in range(px.width)
+                   if 18 <= math.hypot(x - 24, y - 24) <= 24)
+    motion_glow, settled_glow = ring_peak(motion), ring_peak(imgs[("dark", "fast")])
+    check(motion_glow - settled_glow > 1.0,
+          f"mid-flight rim peak {motion_glow:.3f} > settled {settled_glow:.3f} (delta {motion_glow - settled_glow:.3f} > 1.0)")
 else:
-    check(False, "stage-dark-fast-motion.png exists (capture-one.sh dark fast <out> 0.35)")
+    check(False, "stage-dark-fast-motion.png exists (capture-one.sh dark fast <out> 0.15)")
 
 print("VISUAL VERIFY", "FAILED" if fails else "OK")
 sys.exit(1 if fails else 0)
