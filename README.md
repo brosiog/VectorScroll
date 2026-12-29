@@ -65,7 +65,7 @@ The anchor indicator is a real `NSGlassEffectView` (macOS 26+): `.regular`
 style, `tintColor = nil` (follows System Settings > Liquid Glass /
 Reduce Transparency). A spring-damper
 (`LiquidSpring`) drives deformation via the glass's mask ellipse toward
-the pointer — disc at idle, ~2.4:1 pill at saturation — with rim
+the pointer — disc at idle, ~1.94:1 pill at saturation — with rim
 brightening on the leading edge. Note: `NSGlassEffectView` composites its
 surface from its view bounds; layer affine transforms (on the glass or
 ancestors) only warp the already-rendered surface, and resizing the

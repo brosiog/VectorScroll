@@ -51,7 +51,7 @@ public struct LiquidSpring: Sendable {
 
 /// Pure stretch/illumination mapping from a spring position to glass
 /// deformation. Saturation at 40 pt of excess: beyond it the glass is a
-/// 1.65 : 0.70 pill (≈2.4 : 1), matching the mockup's Fast Scroll state.
+/// 1.65 : 0.85 pill (≈1.94 : 1), matching the mockup's Fast Scroll state.
 public enum IndicatorGeometry {
     public static let saturationPoints: Double = 40
     public static let maxAlongScale: Double = 1.65
