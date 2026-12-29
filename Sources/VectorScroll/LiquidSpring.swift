@@ -15,7 +15,7 @@ public struct LiquidSpring: Sendable {
 
     public private(set) var position: ScrollPoint = .init(x: 0, y: 0)
     public private(set) var velocity: ScrollPoint = .init(x: 0, y: 0)
-    public private(set) var target: ScrollPoint = .init(x: 0, y: 0)
+    public var target: ScrollPoint = .init(x: 0, y: 0)
 
     public init() {}
 

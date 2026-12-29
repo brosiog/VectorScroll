@@ -15,6 +15,11 @@ enum HiddenModes {
         if args.contains("--show-indicator") || args.contains("--show-indicator-pull") {
             showIndicator(); return true
         }
+        if let idx = args.firstIndex(of: "--show-stage"), args.count > idx + 2,
+           (args[idx + 1] == "light" || args[idx + 1] == "dark"),
+           let state = StageState.parse(args[idx + 2]) {
+            StageWindow.show(appearance: args[idx + 1], state: state); return true
+        }
         return false
     }
 
