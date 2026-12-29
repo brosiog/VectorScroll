@@ -197,9 +197,9 @@ else:
 # than the bottom; for down, the reverse. Catches the arc-centred-at-2phi
 # double-rotation bug (up/down came out pixel-identical).
 def rim_quadrant(im, top=True):
-    # Rim ellipse radius is 22.5 (disc) — sample the rim band 24-30px
-    # from centre; 33-38 falls off the pill edge.
-    px = im.convert("RGB").crop((CX - 8, CY - 30, CX + 8, CY - 24) if top else (CX - 8, CY + 24, CX + 8, CY + 30))
+    # Rim ellipse radius is 34.5 (72pt disc / 2 - 1.5) — sample the
+    # rim band 34-40px from centre.
+    px = im.convert("RGB").crop((CX - 8, CY - 40, CX + 8, CY - 34) if top else (CX - 8, CY + 34, CX + 8, CY + 40))
     vals = [sum(px.getpixel((x, y))) / 3 for x in range(px.width) for y in range(px.height)]
     return sum(vals) / len(vals)
 

@@ -8,8 +8,8 @@ import AppKit
 @MainActor
 final class IndicatorWindow {
     private let window: NSWindow
-    private let indicator = GlassIndicatorView(diameter: 48)
-    private let windowSize: CGFloat = 96 // == indicator.fieldSize
+    private let indicator = GlassIndicatorView() // diameter 72, fieldSize 144
+    private let windowSize: CGFloat = 144 // == indicator.fieldSize
 
     init() {
         window = NSWindow(

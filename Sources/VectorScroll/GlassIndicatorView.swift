@@ -27,7 +27,7 @@ final class GlassIndicatorView: NSView {
     let diameter: CGFloat
     /// Glass view bounds. The disc mask is clipped to layer bounds, so the
     /// field must exceed the stretched pill (1.65× diameter) with margin.
-    let fieldSize: CGFloat = 96
+    let fieldSize: CGFloat = 144
     private var glass: NSView?
     private var glassMask: CAShapeLayer?
     private var rim: RimView?
@@ -36,11 +36,17 @@ final class GlassIndicatorView: NSView {
     private var tickTimer: Timer?
     private var lastTick: TimeInterval?
 
-    init(diameter: CGFloat = 48) {
+    init(diameter: CGFloat = 72) {
         self.diameter = diameter
         super.init(frame: NSRect(x: 0, y: 0, width: fieldSize, height: fieldSize))
         setAccessibilityHidden(true) // non-interactive decorative indicator
         wantsLayer = true // required for the VS_PROBE_ANCESTOR layer probe
+        // Re-evaluate glass vs solid fallback when Reduce Transparency toggles.
+        NotificationCenter.default.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applySpringState() }
+        }
         if #available(macOS 26.0, *) {
             buildGlass()
         } else {
@@ -294,7 +300,7 @@ final class RimView: NSView {
         rim.stroke()
         if k > 0.02 || glow > 0.05 {
             let arc = ellipsePath(center: center, radius: radius, phi: phi, along: along, across: across, k: k, halfAngle: 0.9)
-            rimBase.withAlphaComponent(min(0.55 + 0.45 * k + 0.3 * glow, 1)).setStroke()
+            rimBase.withAlphaComponent(min(0.7 + 0.3 * k + 0.3 * glow, 1)).setStroke()
             arc.lineWidth = 1.25 + 1.25 * k + 0.75 * glow
             arc.lineCapStyle = .round
             arc.stroke()
@@ -332,15 +338,16 @@ final class FallbackIndicatorView: NSView {
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         discPath.addClip()
+        // Opaque (Reduce Transparency): no spectrum bleed-through.
         if let glass = NSGradient(colors: [
-            NSColor.white.withAlphaComponent(0.28),
-            NSColor(calibratedWhite: 0.35, alpha: 0.45),
-            NSColor(calibratedWhite: 0.12, alpha: 0.55),
+            NSColor(calibratedWhite: 0.75, alpha: 1),
+            NSColor(calibratedWhite: 0.55, alpha: 1),
+            NSColor(calibratedWhite: 0.35, alpha: 1),
         ], atLocations: [0, 0.45, 1], colorSpace: NSColorSpace.deviceRGB) {
             glass.draw(from: CGPoint(x: bounds.minX, y: bounds.maxY), to: CGPoint(x: bounds.minX, y: bounds.minY), options: [])
         }
         if let dome = NSGradient(colors: [
-            NSColor.white.withAlphaComponent(0.55),
+            NSColor.white.withAlphaComponent(0.35),
             NSColor.white.withAlphaComponent(0.0),
         ], atLocations: [0, 1], colorSpace: NSColorSpace.deviceRGB) {
             dome.draw(fromCenter: CGPoint(x: center.x - discRadius * 0.36, y: center.y + discRadius * 0.36), radius: discRadius * 0.1,
@@ -353,8 +360,8 @@ final class FallbackIndicatorView: NSView {
         // Rim arc on top of the dome, on the same ellipse.
         if k > 0.02 {
             let arc = LiquidBlob.ellipsePath(center: center, radius: discRadius, phi: phi, along: along, across: across, k: k, halfAngle: 0.9)
-            rimBase.withAlphaComponent(0.55 + 0.45 * k).setStroke()
-            arc.lineWidth = 1.25 + 1.25 * k
+            rimBase.withAlphaComponent(min(0.7 + 0.3 * k + 0.3 * IndicatorGeometry.rimGlow(speed: speed), 1)).setStroke()
+            arc.lineWidth = 1.25 + 1.25 * k + 0.75 * IndicatorGeometry.rimGlow(speed: speed)
             arc.lineCapStyle = .round
             arc.stroke()
         }
