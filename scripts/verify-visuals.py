@@ -204,7 +204,9 @@ else:
 # of pull direction. Crop centre is (160, 160); pill spans ±60px.
 def half_width(im, idle, top=True):
     pa, pb = im.convert("RGB").crop((160, 68, 480, 388)), idle.convert("RGB").crop((160, 68, 480, 388))
-    rows = range(100, 160) if top else range(160, 220)
+    # Fixed ±30px bands: max over a half sits at the centre boundary
+    # where the taper factor is 1.
+    rows = range(125, 136) if top else range(184, 195)
     widths = []
     for y in rows:
         xs = [x for x in range(320) if sum(abs(a - b) for a, b in zip(pa.getpixel((x, y)), pb.getpixel((x, y)))) > 25]
