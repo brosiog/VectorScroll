@@ -6,11 +6,13 @@ import AppKit
 /// macOS 26+: a real `NSGlassEffectView` — `style = .regular` (legibility
 /// over a busy backdrop, per HIG), `tintColor = nil` so the system applies
 /// the user's Liquid Glass look (`NSGlassTintAmount`) and Reduce
-/// Transparency automatically, `effectIsInteractive` on macOS 27+. The
-/// glass itself is anisotropically stretched by a `LiquidSpring`, so the
-/// refraction stretches with it. `NSGlassEffectView` caps `cornerRadius`
-/// (~0.4× width), so a circular `CAShapeLayer` mask clips the rounded
-/// square to the mockup's disc.
+/// Transparency automatically, `effectIsInteractive` on macOS 27+ (inert
+/// in production: the floating window sets `ignoresMouseEvents = true`
+/// so the indicator never intercepts clicks — a deliberate tradeoff).
+/// Deformation is by mask ellipse only: `NSGlassEffectView` composites
+/// its surface from its view bounds and ignores layer affine transforms
+/// on itself and ancestors (verified empirically), so the pill is the
+/// real glass surface clipped by a rotated ellipse mask.
 ///
 /// Pre-macOS 26: a hand-drawn dome fallback, driven by the same spring.
 @MainActor
@@ -104,17 +106,9 @@ final class GlassIndicatorView: NSView {
     private func applySpringState() {
         let position = spring.position
         let (along, across) = IndicatorGeometry.stretch(for: position)
-        // Deform the container layer, not the glass's own layer:
-        // NSGlassEffectView composites its surface in its view bounds and
-        // ignores its layer's affine transform (verified empirically).
-        // Scaling the container stretches the glass disc and its
-        // refraction together, which is the mockup's pill.
-        // Deform the disc mask into a rotated ellipse. NSGlassEffectView
-        // composites its surface from its view bounds and ignores layer
-        // affine transforms on itself and on ancestors (verified
-        // empirically), but its layer mask clips the rendered surface —
-        // so the pill is produced by the mask, with the glass re-sampling
-        // refraction inside the clipped ellipse.
+        // Deform the disc mask into a rotated ellipse. The glass surface
+        // is clipped by the mask; the glass's own refraction field is
+        // fixed (platform behaviour, see file header).
         if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView, let mask = glassMask {
             let (ux, uy) = IndicatorGeometry.direction(position)
             // Sign verified empirically: CGPath transform in layer space
@@ -163,8 +157,10 @@ final class RimView: NSView {
     private func ellipsePath(center: CGPoint, radius: CGFloat, phi: CGFloat, along: Double, across: Double, halfAngle: CGFloat? = nil) -> NSBezierPath {
         let path = NSBezierPath()
         let steps = 48
-        let start = halfAngle.map { phi - $0 } ?? 0
-        let end = halfAngle.map { phi + $0 } ?? 2 * .pi
+        // Arc parameters are LOCAL (around +x); the rotation by phi below
+        // places them. Subtracting phi here too would centre the arc at 2φ.
+        let start = halfAngle.map { -$0 } ?? 0
+        let end = halfAngle.map { $0 } ?? 2 * .pi
         for i in 0...steps {
             let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
             let local = CGPoint(x: radius * CGFloat(along) * cos(t), y: radius * CGFloat(across) * sin(t))
@@ -265,8 +261,9 @@ enum LiquidBlob {
     static func ellipsePath(center: CGPoint, radius: CGFloat, phi: CGFloat, along: Double, across: Double, halfAngle: CGFloat? = nil) -> NSBezierPath {
         let path = NSBezierPath()
         let steps = 48
-        let start = halfAngle.map { phi - $0 } ?? 0
-        let end = halfAngle.map { phi + $0 } ?? 2 * .pi
+        // Local parameters around +x; rotated by phi below (see RimView).
+        let start = halfAngle.map { -$0 } ?? 0
+        let end = halfAngle.map { $0 } ?? 2 * .pi
         for i in 0...steps {
             let t = start + (end - start) * CGFloat(i) / CGFloat(steps)
             let local = CGPoint(x: radius * CGFloat(along) * cos(t), y: radius * CGFloat(across) * sin(t))

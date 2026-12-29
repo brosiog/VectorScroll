@@ -114,7 +114,8 @@ def pca_angle(a, b, thresh=25):
 expected_angle = {"up": 90, "down": 90, "diagonal": -45, "fast": -45}
 for state, want in expected_angle.items():
     got = pca_angle(imgs[("dark", state)], imgs[("dark", "idle")])
-    check(got is not None and abs(((got - want + 180) % 360) - 180) < 12,
+    # Axes are undirected: -90 deg is the same axis as 90 deg.
+    check(got is not None and abs(((got - want + 90) % 180) - 90) < 12,
           f"dark {state} major axis {got} deg (want {want} deg)")
 
 # Motion smoke shot: a capture timed from the ready marker must show the
@@ -130,6 +131,25 @@ if motion_path.exists():
     check(w > 40 and h > 40, f"dark fast-motion capture deformed: bbox {w}x{h}px vs idle")
 else:
     check(False, "stage-dark-fast-motion.png exists (capture-one.sh dark fast <out> 0.03)")
+
+# Leading-edge arc position: for an up pull the top rim must be brighter
+# than the bottom; for down, the reverse. Catches the arc-centred-at-2phi
+# double-rotation bug (up/down came out pixel-identical).
+def rim_quadrant(im, top=True):
+    # Stretched rim reaches ~37px from centre (22.5 * 1.65); sample there.
+    px = im.convert("RGB").crop((CX - 8, CY - 38, CX + 8, CY - 33) if top else (CX - 8, CY + 33, CX + 8, CY + 38))
+    vals = [sum(px.getpixel((x, y))) / 3 for x in range(px.width) for y in range(px.height)]
+    return sum(vals) / len(vals)
+
+check(rim_quadrant(imgs[("dark", "up")], top=True) > rim_quadrant(imgs[("dark", "up")], top=False),
+      f"dark up: top rim {rim_quadrant(imgs[('dark', 'up')], top=True):.1f} > bottom {rim_quadrant(imgs[('dark', 'up')], top=False):.1f}")
+check(rim_quadrant(imgs[("dark", "down")], top=False) > rim_quadrant(imgs[("dark", "down")], top=True),
+      f"dark down: bottom rim {rim_quadrant(imgs[('dark', 'down')], top=False):.1f} > top {rim_quadrant(imgs[('dark', 'down')], top=True):.1f}")
+
+# Aspect: dark up/down diff bboxes must be clearly vertical (h > 1.4 * w).
+for state in ("up", "down"):
+    w, h = diff_bbox(imgs[("dark", state)], imgs[("dark", "idle")], crop)
+    check(h > 1.4 * w, f"dark {state} is vertical pill: {w}x{h}px")
 
 print("VISUAL VERIFY", "FAILED" if fails else "OK")
 sys.exit(1 if fails else 0)
