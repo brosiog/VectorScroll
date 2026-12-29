@@ -57,7 +57,7 @@ import Testing
         #expect(large.along == IndicatorGeometry.maxAlongScale)
         #expect(large.across == IndicatorGeometry.minAcrossScale)
         #expect(beyond == large)
-        #expect(large.along / large.across > 2.3) // ~2.4:1 pill at saturation
+        #expect(large.along / large.across > 1.9) // 1.65/0.85 ≈ 1.94:1 pill at saturation
     }
 
     @Test func rimGlowScalesWithSpeedAndCaps() {
