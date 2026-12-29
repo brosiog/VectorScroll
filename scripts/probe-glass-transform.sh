@@ -28,10 +28,10 @@ probe = Image.open(".agent/screenshots/probe-frame-up.png")
 normal = Image.open(".agent/screenshots/stage-dark-up.png")
 bp, bn = bbox(probe, idle), bbox(normal, idle)
 print(f"frame-probe bbox vs idle: {bp}; mask-clip up bbox: {bn}")
-# A working frame deformation would reproduce the clean 48x74 pill
-# (height 74 from along=1.65). The shard stays ~disc height (48) —
+# A working frame deformation would reproduce the clean 72x119 pill
+# (height 119 from along=1.65). The shard stays near disc height —
 # frame resize is not a deformation API.
-assert bp[1] < 55, f"frame resize unexpectedly produced a pill ({bp}) — revisit mask approach"
+assert bp[1] < 90, f"frame resize unexpectedly produced a pill ({bp}) — revisit mask approach"
 # Affine probe: bbox must equal the mask-clip capture (post-composite
 # warp of the same surface, not a deformed refraction field), and the
 # tight-crop step-2 mean diff must stay < 3 (the header's claim).

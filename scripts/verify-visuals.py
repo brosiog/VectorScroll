@@ -200,8 +200,9 @@ else:
 # double-rotation bug (up/down came out pixel-identical).
 def rim_quadrant(im, top=True):
     # Leading end reaches 34.5 * 1.65 ≈ 57px; the ellipse narrows to
-    # dx≈0 there, so sample narrowly: dy 50-56, dx ±4.
-    px = im.convert("RGB").crop((CX - 4, CY - 56, CX + 4, CY - 50) if top else (CX - 4, CY + 50, CX + 4, CY + 56))
+    # dx≈0 there, and the specular highlight sits off-axis, so sample
+    # the centre column only: dy 50-56, dx ±1.
+    px = im.convert("RGB").crop((CX - 1, CY - 56, CX + 2, CY - 50) if top else (CX - 1, CY + 50, CX + 2, CY + 56))
     vals = [sum(px.getpixel((x, y))) / 3 for x in range(px.width) for y in range(px.height)]
     return sum(vals) / len(vals)
 
